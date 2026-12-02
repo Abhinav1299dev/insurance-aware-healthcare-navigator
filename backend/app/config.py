@@ -38,6 +38,8 @@ class Settings:
         # "development" allows the built-in demo secrets; anything else (e.g. "production") does not.
         self.app_env = os.getenv("APP_ENV", "development").strip().lower()
         self.database_url = os.getenv("DATABASE_URL", f"sqlite:///{BASE_DIR / 'navigator.db'}")
+        self.log_format = os.getenv("LOG_FORMAT", "text").strip().lower()  # text | json
+        self.log_level = os.getenv("LOG_LEVEL", "INFO")
         self.jwt_secret = os.getenv("JWT_SECRET", "dev-only-secret-change-me-in-production-0123456789")
         self.jwt_minutes = int(os.getenv("JWT_MINUTES", "480"))
         # Failed-login throttling: N failures per account+IP within the window blocks that pair.
