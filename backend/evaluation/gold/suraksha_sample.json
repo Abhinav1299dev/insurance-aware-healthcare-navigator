@@ -1,0 +1,45 @@
+{
+  "id": "suraksha_sample",
+  "description": "Fictional sample policy shipped with the app (app.sample_data.POLICY_A). Annotated by hand from the policy text.",
+  "source": {"sample": "POLICY_A"},
+  "insurer": "Suraksha General Insurance Co. Ltd.",
+  "coverage": {
+    "insurer": "Suraksha General Insurance Co. Ltd.",
+    "plan_name": "Suraksha Family Health Plus",
+    "policy_start": "2023-03-15",
+    "sum_insured": 500000,
+    "room_rent_pct": 0.01,
+    "icu_pct": 0.02,
+    "copay_pct": 0.1,
+    "copay_min_age": 60,
+    "initial_wait_days": 30,
+    "ped_wait_months": 36,
+    "specific_waits": {
+      "knee_replacement": 24, "hip_replacement": 24, "cataract": 24, "hernia_repair": 24,
+      "cholecystectomy": 24, "tonsillectomy": 24, "bariatric_surgery": 48
+    },
+    "sub_limits": {"knee_replacement": 150000, "cataract": 40000},
+    "exclusions": ["cosmetic_surgery"]
+  },
+  "rule_clauses": {
+    "initial_waiting_period": "C-19", "specific_waiting_period": "C-21", "ped_waiting_period": "C-22",
+    "permanent_exclusion": "C-40", "network_cashless": "C-31", "sum_insured_available": "C-03",
+    "room_rent": "C-11", "copay": "C-14", "sub_limit": "C-27"
+  },
+  "queries": [
+    {"q": "waiting period for knee replacement", "relevant": ["C-21"]},
+    {"q": "how much room rent will the insurer pay per day", "relevant": ["C-11"]},
+    {"q": "do senior citizens pay part of the claim", "relevant": ["C-14"]},
+    {"q": "is cosmetic surgery covered", "relevant": ["C-40"]},
+    {"q": "which hospitals give cashless treatment", "relevant": ["C-31"]},
+    {"q": "when is my diabetes covered if I had it before buying the policy", "relevant": ["C-22"]},
+    {"q": "maximum amount paid for cataract surgery", "relevant": ["C-27"]},
+    {"q": "what is my total cover amount", "relevant": ["C-03"]},
+    {"q": "how do I claim at a hospital outside the network", "relevant": ["C-33", "C-31"]},
+    {"q": "how many days does the insurer take to settle a claim", "relevant": ["C-36"]},
+    {"q": "where can I complain about a rejected claim", "relevant": ["C-44"]},
+    {"q": "I fell ill two weeks after buying the policy", "relevant": ["C-19"]},
+    {"q": "are medicines before admission paid", "relevant": ["C-07"]},
+    {"q": "is lithotripsy paid without a full day in hospital", "relevant": ["C-09"]}
+  ]
+}

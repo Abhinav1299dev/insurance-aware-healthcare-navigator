@@ -143,17 +143,26 @@ class HybridIndex:
             self.dense.fit(corpus)
             self.dense_name = "lsa"
 
-    def search(self, query: str, k: int | None = None) -> list[dict]:
+    def search(self, query: str, k: int | None = None, mode: str = "hybrid", expand_query: bool = True) -> list[dict]:
+        """Top-k clauses. `mode` and `expand_query` exist for ablation studies (evaluation/);
+        the application always uses the defaults: hybrid RRF with synonym expansion."""
         s = get_settings()
-        query = expand(query)
+        if mode not in ("hybrid", "bm25", "dense"):
+            raise ValueError(f"unknown retrieval mode: {mode}")
+        if expand_query:
+            query = expand(query)
         k = k or s.top_k
         if not self.docs:
             return []
         sparse = self.bm25.get_scores(tokenize(query))
         dense = self.dense.scores(query)
-        rs = {i: r for r, i in enumerate(np.argsort(-sparse), 1)}
-        rd = {i: r for r, i in enumerate(np.argsort(-dense), 1)}
-        fused = {i: 1 / (s.rrf_k + rs[i]) + 1 / (s.rrf_k + rd[i]) for i in range(len(self.docs))}
+        rs = {i: r for r, i in enumerate(np.argsort(-sparse, kind="stable"), 1)}
+        rd = {i: r for r, i in enumerate(np.argsort(-dense, kind="stable"), 1)}
+        use_sparse, use_dense = mode in ("hybrid", "bm25"), mode in ("hybrid", "dense")
+        fused = {
+            i: (1 / (s.rrf_k + rs[i]) if use_sparse else 0.0) + (1 / (s.rrf_k + rd[i]) if use_dense else 0.0)
+            for i in range(len(self.docs))
+        }
         top = sorted(fused, key=fused.get, reverse=True)[:k]
         return [
             {
