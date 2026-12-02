@@ -73,7 +73,7 @@ async def audit(request: Request, call_next):
                 d = decode_token(token)
                 uid, email = int(d["sub"]), d.get("email")
             except jwt.PyJWTError:
-                pass
+                uid = email = None  # invalid or expired token: record the call as anonymous
         action = ACTIONS.get((request.method, path), "")
         if not action:
             parts = [p for p in path.split("/")[2:] if p and not p.isdigit()]

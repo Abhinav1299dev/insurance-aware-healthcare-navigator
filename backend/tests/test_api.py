@@ -234,6 +234,8 @@ def test_deleting_a_policy_removes_its_recommendations(client, patient):
     ).json()
     hid = rec["results"][0]["id"]
     fb = {"hospital_id": hid, "helpful": True}
-    assert client.post(f"/api/recommendations/{rec['id']}/feedback", headers=patient, json=fb).status_code == 201
-    assert client.delete(f"/api/policies/{up['id']}", headers=patient).status_code == 204
+    r = client.post(f"/api/recommendations/{rec['id']}/feedback", headers=patient, json=fb)
+    assert r.status_code == 201
+    r = client.delete(f"/api/policies/{up['id']}", headers=patient)
+    assert r.status_code == 204
     assert client.get(f"/api/recommendations/{rec['id']}", headers=patient).status_code == 404
