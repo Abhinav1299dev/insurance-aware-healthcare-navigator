@@ -203,3 +203,20 @@ def test_llm_status_is_admin_only(client, patient, admin):
 def test_ranker_info(client, admin):
     r = client.get("/api/admin/ranker", headers=admin).json()
     assert r["kind"] == "lightgbm" and r["meta"]["valid_ndcg_at_3"] > 0.8
+
+
+def test_login_is_throttled_after_repeated_failures(client):
+    from app.routers.auth import login_limiter
+
+    login_limiter.clear()
+    body = {"name": "Throttle", "email": "throttle@example.com", "password": "correct-horse-1", "age": 40}
+    assert client.post("/api/auth/register", json=body).status_code == 201
+    bad = {"email": body["email"], "password": "wrong-password"}
+    for _ in range(login_limiter.max_failures):
+        assert client.post("/api/auth/login", json=bad).status_code == 401
+    r = client.post("/api/auth/login", json={"email": body["email"], "password": body["password"]})
+    assert r.status_code == 429 and int(r.headers["Retry-After"]) > 0
+    login_limiter.clear()
+    assert (
+        client.post("/api/auth/login", json={"email": body["email"], "password": body["password"]}).status_code == 200
+    )

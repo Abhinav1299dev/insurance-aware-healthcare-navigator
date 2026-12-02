@@ -40,6 +40,9 @@ class Settings:
         self.database_url = os.getenv("DATABASE_URL", f"sqlite:///{BASE_DIR / 'navigator.db'}")
         self.jwt_secret = os.getenv("JWT_SECRET", "dev-only-secret-change-me-in-production-0123456789")
         self.jwt_minutes = int(os.getenv("JWT_MINUTES", "480"))
+        # Failed-login throttling: N failures per account+IP within the window blocks that pair.
+        self.login_max_failures = int(os.getenv("LOGIN_MAX_FAILURES", "5"))
+        self.login_window_s = int(os.getenv("LOGIN_WINDOW_SECONDS", "900"))
         self.upload_dir = Path(os.getenv("UPLOAD_DIR", str(BASE_DIR / "uploads")))
         self.model_dir = Path(os.getenv("MODEL_DIR", str(BASE_DIR / "models")))
         self.cors_origins = os.getenv("CORS_ORIGINS", "http://localhost:5173,http://127.0.0.1:5173").split(",")

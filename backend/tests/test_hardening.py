@@ -132,3 +132,40 @@ def test_llm_failure_is_recorded(monkeypatch):
     s = llm_status.snapshot()["extract"]
     assert s["failed"] == 1 and s["fallback_rate"] == 1.0 and "bad credentials" in s["last_error"]
     llm_status.reset()
+
+
+# ------------------------------------------------------------ failed-login throttling
+from app.services.ratelimit import FailureLimiter  # noqa: E402
+
+
+class FakeClock:
+    def __init__(self):
+        self.t = 1000.0
+
+    def __call__(self):
+        return self.t
+
+
+def test_limiter_blocks_after_max_failures_and_expires():
+    clock = FakeClock()
+    lim = FailureLimiter(max_failures=3, window_s=60, clock=clock)
+    for _ in range(3):
+        assert lim.retry_after("1.1.1.1", "a@x") is None
+        lim.fail("1.1.1.1", "a@x")
+    assert lim.retry_after("1.1.1.1", "a@x") == 60
+    assert lim.retry_after("2.2.2.2", "a@x") is None  # another IP is not blocked for this account
+    clock.t += 61
+    assert lim.retry_after("1.1.1.1", "a@x") is None  # window has passed
+
+
+def test_limiter_success_clears_account_and_ip_cap_stops_spraying():
+    clock = FakeClock()
+    lim = FailureLimiter(max_failures=3, window_s=60, ip_factor=2, clock=clock)
+    lim.fail("1.1.1.1", "a@x")
+    lim.fail("1.1.1.1", "a@x")
+    lim.succeed("1.1.1.1", "a@x")
+    lim.fail("1.1.1.1", "a@x")
+    assert lim.retry_after("1.1.1.1", "a@x") is None  # only 1 failure since the success
+    for i in range(3):  # 6 failures in total from this IP
+        lim.fail("1.1.1.1", f"user{i}@x")
+    assert lim.retry_after("1.1.1.1", "fresh@x") is not None
