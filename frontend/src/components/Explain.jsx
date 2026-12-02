@@ -13,7 +13,7 @@ export default function Explain({ rid, hid, onClose }) {
   const [d, setD] = useState(null)
   const [hl, setHl] = useState(null)
   const [sent, setSent] = useState(false)
-  useEffect(() => { api(`/api/recommendations/${rid}/explain/${hid}`).then(setD).catch(e => notify(e.message, 'error')) }, [rid, hid])
+  useEffect(() => { api(`/api/recommendations/${rid}/explain/${hid}`).then(setD).catch(e => notify(e.message, 'error')) }, [rid, hid, notify])
   useEffect(() => { const k = (e) => e.key === 'Escape' && onClose(); addEventListener('keydown', k); return () => removeEventListener('keydown', k) }, [onClose])
 
   const cite = (code) => { setHl(code); setTimeout(() => document.getElementById(`ev-${code}`)?.scrollIntoView({ behavior: 'smooth', block: 'center' }), 30) }

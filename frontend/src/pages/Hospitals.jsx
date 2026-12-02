@@ -16,8 +16,8 @@ export default function Hospitals() {
   const load = () => api('/api/hospitals').then(setList)
   useEffect(() => { load() }, [])
   const specs = useMemo(() => [...new Set((list || []).flatMap(h => Object.keys(h.specialties)))].sort(), [list])
-  const rows = (list || []).filter(h => (!q || (h.name + h.area).toLowerCase().includes(q.toLowerCase())) && (!spec || spec in h.specialties) && (!nabh || h.nabh))
-  const points = useMemo(() => rows.map((h, i) => ({ ...h, rank: i + 1, cashless: true })), [rows.length, q, spec, nabh, list])
+  const rows = useMemo(() => (list || []).filter(h => (!q || (h.name + h.area).toLowerCase().includes(q.toLowerCase())) && (!spec || spec in h.specialties) && (!nabh || h.nabh)), [list, q, spec, nabh])
+  const points = useMemo(() => rows.map((h, i) => ({ ...h, rank: i + 1, cashless: true })), [rows])
 
   const save = async () => {
     try { await api(`/api/hospitals/${edit.id}`, { method: 'PUT', body: edit }); notify('Hospital saved'); setEdit(null); load() }

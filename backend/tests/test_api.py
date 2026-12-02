@@ -26,6 +26,7 @@ def client():
 def login(c, email, pw):
     r = c.post("/api/auth/login", json={"email": email, "password": pw})
     assert r.status_code == 200, r.text
+    c.cookies.clear()  # these tests use bearer tokens; cookie sessions are tested in test_session_cookie.py
     return {"Authorization": "Bearer " + r.json()["access_token"]}
 
 

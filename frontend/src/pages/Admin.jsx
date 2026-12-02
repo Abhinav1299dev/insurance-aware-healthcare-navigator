@@ -18,7 +18,7 @@ export default function Admin() {
   useEffect(() => {
     api('/api/admin/stats').then(setStats); api('/api/admin/ranker').then(setRk)
     if (isAdmin) { api('/api/admin/users').then(setUsers); api('/api/admin/audit?limit=200').then(setAudit) }
-  }, [])
+  }, [isAdmin])
   const retrain = async () => {
     setBusy(true)
     try { const m = await api('/api/admin/ranker/retrain', { method: 'POST' }); setRk(await api('/api/admin/ranker')); notify(`Retrained: nDCG@3 ${m.valid_ndcg_at_3} with ${m.feedback_rows} feedback rows`) }

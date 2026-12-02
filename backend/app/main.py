@@ -10,18 +10,21 @@ from pathlib import Path
 import jwt
 from fastapi import FastAPI, Request
 from fastapi.middleware.cors import CORSMiddleware
-from fastapi.responses import FileResponse
+from fastapi.responses import FileResponse, JSONResponse
 from fastapi.staticfiles import StaticFiles
+from sqlalchemy import text
 
 from app.config import get_settings
 from app.db import SessionLocal, init_db
 from app.models import AuditLog
+from app.observability import REQUEST_ID_HEADER, configure_logging, request_id_var, resolve_request_id
 from app.routers import admin, auth, policies, recommendations
-from app.security import decode_token
+from app.security import decode_token, request_token
 from app.services.ranker import ranker
 
-logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(name)s: %(message)s")
 settings = get_settings()
+configure_logging(settings.log_format, settings.log_level)
+access_log = logging.getLogger("access")
 
 
 @asynccontextmanager
@@ -62,12 +65,12 @@ async def audit(request: Request, call_next):
     t0 = time.perf_counter()
     response = await call_next(request)
     path = request.url.path
-    if path.startswith("/api") and path not in ("/api/health", "/api/meta") and not path.startswith("/api/admin/audit"):
+    if path.startswith("/api") and path != "/api/meta" and not path.startswith(("/api/health", "/api/admin/audit")):
         uid = email = None
-        auth_h = request.headers.get("authorization", "")
-        if auth_h.lower().startswith("bearer "):
+        token, _ = request_token(request)
+        if token:
             try:
-                d = decode_token(auth_h[7:])
+                d = decode_token(token)
                 uid, email = int(d["sub"]), d.get("email")
             except jwt.PyJWTError:
                 pass
@@ -95,13 +98,96 @@ async def audit(request: Request, call_next):
     return response
 
 
+# Content Security Policy for the React app: only our own scripts; styles, fonts and
+# map tiles from the two providers the UI uses. The API docs (/docs, /redoc) load
+# Swagger from a CDN with inline scripts, so they are left without a CSP.
+CSP = "; ".join(
+    [
+        "default-src 'self'",
+        "script-src 'self'",
+        "style-src 'self' 'unsafe-inline' https://fonts.googleapis.com",
+        "font-src 'self' https://fonts.gstatic.com",
+        "img-src 'self' data: https://*.tile.openstreetmap.org",
+        "connect-src 'self'",
+        "object-src 'none'",
+        "frame-ancestors 'none'",
+        "base-uri 'self'",
+        "form-action 'self'",
+    ]
+)
+SECURITY_HEADERS = {
+    "X-Content-Type-Options": "nosniff",
+    "X-Frame-Options": "DENY",
+    "Referrer-Policy": "strict-origin-when-cross-origin",
+    "Permissions-Policy": "camera=(), microphone=(), geolocation=()",
+    "Cross-Origin-Opener-Policy": "same-origin",
+}
+
+
+def apply_security_headers(path: str, headers) -> None:
+    for k, v in SECURITY_HEADERS.items():
+        headers.setdefault(k, v)
+    if not path.startswith(("/docs", "/redoc", "/openapi.json")):
+        headers.setdefault("Content-Security-Policy", CSP)
+
+
+# Registered last, so it runs first: every other middleware and handler sees the request ID.
+@app.middleware("http")
+async def request_context(request: Request, call_next):
+    rid = resolve_request_id(request.headers.get(REQUEST_ID_HEADER))
+    token = request_id_var.set(rid)
+    t0 = time.perf_counter()
+    try:
+        response = await call_next(request)
+    except Exception:
+        access_log.exception("unhandled error", extra={"method": request.method, "path": request.url.path})
+        response = JSONResponse({"detail": "Internal server error", "request_id": rid}, status_code=500)
+    duration = int((time.perf_counter() - t0) * 1000)
+    response.headers[REQUEST_ID_HEADER] = rid
+    apply_security_headers(request.url.path, response.headers)
+    if request.url.path.startswith("/api"):
+        access_log.info(
+            "%s %s %s %dms",
+            request.method,
+            request.url.path,
+            response.status_code,
+            duration,
+            extra={
+                "method": request.method,
+                "path": request.url.path,
+                "status": response.status_code,
+                "duration_ms": duration,
+            },
+        )
+    request_id_var.reset(token)
+    return response
+
+
 for r in (auth.router, policies.router, recommendations.router, admin.router):
     app.include_router(r)
 
 
 @app.get("/api/health")
 def health():
+    """Liveness: the process is up. Cheap, touches nothing."""
     return {"status": "ok", "ranker": ranker.kind, "llm": settings.use_llm}
+
+
+@app.get("/api/health/ready")
+def ready():
+    """Readiness: the database answers and the ranker is loaded. 503 otherwise,
+    so a load balancer or orchestrator holds traffic until the app can serve it."""
+    checks = {}
+    try:
+        with SessionLocal() as db:
+            db.execute(text("SELECT 1"))
+        checks["database"] = "ok"
+    except Exception as e:  # report, don't crash the probe
+        logging.getLogger("health").warning("database not ready: %s", e)
+        checks["database"] = "unavailable"
+    checks["ranker"] = "ok" if getattr(ranker, "kind", None) else "not loaded"
+    ok = all(v == "ok" for v in checks.values())
+    return JSONResponse({"status": "ready" if ok else "not ready", "checks": checks}, status_code=200 if ok else 503)
 
 
 def spa_file(dist: Path, full_path: str) -> Path:
