@@ -50,7 +50,7 @@ class Policy(Base):
 class Clause(Base):
     __tablename__ = "clauses"
     id: Mapped[int] = mapped_column(primary_key=True)
-    policy_id: Mapped[int] = mapped_column(ForeignKey("policies.id"), index=True)
+    policy_id: Mapped[int] = mapped_column(ForeignKey("policies.id", ondelete="CASCADE"), index=True)
     code: Mapped[str] = mapped_column(String(20))
     title: Mapped[str] = mapped_column(String(200))
     category: Mapped[str] = mapped_column(String(40), default="general")
@@ -81,7 +81,7 @@ class Recommendation(Base):
     __tablename__ = "recommendations"
     id: Mapped[int] = mapped_column(primary_key=True)
     user_id: Mapped[int] = mapped_column(ForeignKey("users.id"), index=True)
-    policy_id: Mapped[int] = mapped_column(ForeignKey("policies.id"))
+    policy_id: Mapped[int] = mapped_column(ForeignKey("policies.id", ondelete="CASCADE"), index=True)
     request: Mapped[dict] = mapped_column(JSON)
     results: Mapped[list] = mapped_column(JSON)
     excluded: Mapped[list] = mapped_column(JSON, default=list)
@@ -93,7 +93,7 @@ class Recommendation(Base):
 class Feedback(Base):
     __tablename__ = "feedback"
     id: Mapped[int] = mapped_column(primary_key=True)
-    recommendation_id: Mapped[int] = mapped_column(ForeignKey("recommendations.id"))
+    recommendation_id: Mapped[int] = mapped_column(ForeignKey("recommendations.id", ondelete="CASCADE"), index=True)
     user_id: Mapped[int] = mapped_column(ForeignKey("users.id"))
     hospital_id: Mapped[str] = mapped_column(String(20))
     helpful: Mapped[bool] = mapped_column(Boolean)
