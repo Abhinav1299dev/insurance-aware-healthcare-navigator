@@ -58,12 +58,12 @@ export default function FindCare() {
             <label className="field">Search radius<select className="input" value={f.max_distance_km} onChange={set('max_distance_km', true)}>{[5, 10, 15, 25, 40].map(k => <option key={k} value={k}>Within {k} km</option>)}</select></label>
             <div className="field full">Room type
               <div className="seg" style={{ alignSelf: 'flex-start' }}>{meta.rooms.map(r => <button type="button" key={r.id} className={f.room_category === r.id ? 'on' : ''} onClick={() => setF({ ...f, room_category: r.id })}>{r.label}</button>)}</div>
-              <span className="hint">Rooms above your policy's daily limit reduce what the insurer pays on room-linked charges.</span></div>
+              <span className="hint">Rooms above your policy’s daily limit reduce what the insurer pays on room-linked charges.</span></div>
             <label className="field">Out-of-pocket budget<input className="input" type="number" min="0" step="5000" value={f.budget} onChange={set('budget', true)} /><span className="hint">Used to score affordability</span></label>
             <label className="check" style={{ alignSelf: 'end', height: 40 }}><input type="checkbox" checked={f.nabh_only} onChange={set('nabh_only')} />NABH-accredited hospitals only</label>
           </div>
         </div>
-        <div className="banner info small"><Info size={16} style={{ flex: 'none', marginTop: 1 }} />Hospital packages and room rents are illustrative demo data. Estimates follow your policy's rules; the final claim is decided by the insurer.</div>
+        <div className="banner info small"><Info size={16} style={{ flex: 'none', marginTop: 1 }} />Hospital packages and room rents are illustrative demo data. Estimates follow your policy’s rules; the final claim is decided by the insurer.</div>
         <div><button className="btn lg" disabled={busy}>{busy ? <span className="spinner" /> : <>Rank hospitals<ArrowRight size={16} /></>}</button></div>
       </form>
     </div>
