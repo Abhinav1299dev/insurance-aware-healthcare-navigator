@@ -8,3 +8,9 @@ backend/.env
 **/__pycache__
 .git
 screenshots
+.github
+docs
+backend/tests
+backend/evaluation/results
+**/.pytest_cache
+**/.ruff_cache
