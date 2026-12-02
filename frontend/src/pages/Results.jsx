@@ -45,6 +45,13 @@ export default function Results() {
         <div className="row small muted"><span className="chip gray">Ranker: {r.ranker === 'lightgbm' ? 'LightGBM LambdaRank' : 'linear'}</span><span className="chip gray">Retrieval: BM25 + {r.retrieval.toUpperCase()}</span></div>
       </div>
 
+      {r.changed_since && (
+        <div className="banner warn"><Info size={20} style={{ flex: 'none' }} />
+          <div>These are the results as first shown. Running the same search today would give a different
+            answer (the policy, hospitals or ranking model have changed since). <Link to="/find">Run a new search</Link>.</div>
+        </div>
+      )}
+
       {r.summary?.status === 'not_covered' && (
         <div className="banner danger"><Ban size={20} style={{ flex: 'none' }} />
           <div><b>Not covered by this policy right now.</b> <span>{r.summary.reason}</span>{r.summary.clause && <> (clause <span className="cite">{r.summary.clause}</span>)</>}.

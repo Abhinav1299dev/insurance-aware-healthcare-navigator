@@ -4,6 +4,7 @@ A sparse BM25 ranking and a dense ranking are fused with Reciprocal Rank
 Fusion, score(d) = sum_r 1 / (k + rank_r(d)), k = 60, and the top 4 clauses
 are returned. The dense side uses either a MiniLM sentence-embedding model
 (fastembed, ONNX) or, offline, latent semantic analysis (TF-IDF + SVD)."""
+
 from __future__ import annotations
 
 import logging
@@ -17,8 +18,43 @@ from app.config import get_settings
 
 log = logging.getLogger(__name__)
 _TOKEN = re.compile(r"[a-z0-9]+")
-STOP = set("the a an of and or to in for on by is are be any shall this that with as at from such which "
-           "will under all per its it if not no".split())
+STOP = set(
+    [
+        "the",
+        "a",
+        "an",
+        "of",
+        "and",
+        "or",
+        "to",
+        "in",
+        "for",
+        "on",
+        "by",
+        "is",
+        "are",
+        "be",
+        "any",
+        "shall",
+        "this",
+        "that",
+        "with",
+        "as",
+        "at",
+        "from",
+        "such",
+        "which",
+        "will",
+        "under",
+        "all",
+        "per",
+        "its",
+        "it",
+        "if",
+        "not",
+        "no",
+    ]
+)
 
 
 def tokenize(text: str) -> list[str]:
@@ -43,6 +79,7 @@ class LSADense(_Dense):
     def fit(self, texts):
         from sklearn.decomposition import TruncatedSVD
         from sklearn.feature_extraction.text import TfidfVectorizer
+
         self.vec = TfidfVectorizer(ngram_range=(1, 2), sublinear_tf=True, min_df=1)
         X = self.vec.fit_transform(texts)
         n = max(1, min(64, X.shape[0] - 1, X.shape[1] - 1))
@@ -62,6 +99,7 @@ class EmbedDense(_Dense):
 
     def fit(self, texts):
         from fastembed import TextEmbedding
+
         if EmbedDense._model is None:
             EmbedDense._model = TextEmbedding("sentence-transformers/all-MiniLM-L6-v2")
         self.Z = np.array(list(EmbedDense._model.embed(texts)))
@@ -76,11 +114,14 @@ def expand(query: str) -> str:
     """Add the catalogue's synonyms for any procedure named in the query
     (policies say "joint replacement" where patients say "knee replacement")."""
     from app.engine.catalog import PROCEDURES
+
     q = query.lower()
     extra = []
     for meta in PROCEDURES.values():
         names = meta["keywords"] + [meta["label"].lower()]
-        if any(n in q for n in names) or any(w in q.split() for n in meta["keywords"] for w in n.split()[:1] if len(w) > 4):
+        if any(n in q for n in names) or any(
+            w in q.split() for n in meta["keywords"] for w in n.split()[:1] if len(w) > 4
+        ):
             extra += [n for n in meta["keywords"] if n not in q]
     return query + (" " + " ".join(dict.fromkeys(extra)) if extra else "")
 
@@ -114,9 +155,18 @@ class HybridIndex:
         rd = {i: r for r, i in enumerate(np.argsort(-dense), 1)}
         fused = {i: 1 / (s.rrf_k + rs[i]) + 1 / (s.rrf_k + rd[i]) for i in range(len(self.docs))}
         top = sorted(fused, key=fused.get, reverse=True)[:k]
-        return [{"code": self.docs[i].code, "title": self.docs[i].title, "page": self.docs[i].page,
-                 "text": self.docs[i].text, "score": round(fused[i], 5),
-                 "bm25_rank": rs[i], "dense_rank": rd[i]} for i in top]
+        return [
+            {
+                "code": self.docs[i].code,
+                "title": self.docs[i].title,
+                "page": self.docs[i].page,
+                "text": self.docs[i].text,
+                "score": round(fused[i], 5),
+                "bm25_rank": rs[i],
+                "dense_rank": rd[i],
+            }
+            for i in top
+        ]
 
 
 _cache: dict[tuple[int, int], HybridIndex] = {}

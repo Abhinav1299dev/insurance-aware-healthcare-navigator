@@ -1,4 +1,5 @@
 """Regression tests: frontend path traversal (M6) and the extraction grounding check (M2)."""
+
 import os
 import tempfile
 
@@ -36,14 +37,18 @@ def test_spa_falls_back_to_index(dist):
 
 @pytest.mark.parametrize("attack", ["../../secret.env", "../dist/../../secret.env", "assets/../../../secret.env"])
 def test_spa_blocks_paths_outside_dist(dist, attack):
-    assert (dist / attack).resolve().is_file()          # the file really exists out there
+    assert (dist / attack).resolve().is_file()  # the file really exists out there
     assert spa_file(dist, attack) == (dist / "index.html").resolve()
 
 
 # ------------------------------------------------------------ grounding check
-CLAUSE = Segment("C4", "Waiting periods", 3,
-                 "Specified diseases have a waiting period of 24 months. Pre-existing diseases: 3 years. "
-                 "A co-payment of 10% applies. Sum insured INR 5,00,000. Cataract is capped at Rs 40,000.")
+CLAUSE = Segment(
+    "C4",
+    "Waiting periods",
+    3,
+    "Specified diseases have a waiting period of 24 months. Pre-existing diseases: 3 years. "
+    "A co-payment of 10% applies. Sum insured INR 5,00,000. Cataract is capped at Rs 40,000.",
+)
 SEGS = [CLAUSE]
 
 
@@ -60,3 +65,70 @@ def test_grounding_rejects_unstated_values(value):
 def test_grounding_requires_a_real_clause():
     assert not _supported(24, None, SEGS)
     assert not _supported(24, "C99", SEGS)
+
+
+# ------------------------------------------------------------ secrets outside development
+from app.config import Settings  # noqa: E402
+from app.seed import seed_password  # noqa: E402
+
+
+def _settings(monkeypatch, env, secret):
+    monkeypatch.setenv("APP_ENV", env)
+    monkeypatch.setenv("JWT_SECRET", secret)
+    return Settings()
+
+
+@pytest.mark.parametrize("secret", ["change-me-to-a-long-random-string-of-32-plus-chars", "short"])
+def test_production_refuses_public_or_short_jwt_secret(monkeypatch, secret):
+    with pytest.raises(RuntimeError, match="JWT_SECRET"):
+        _settings(monkeypatch, "production", secret).require_secure()
+
+
+def test_production_accepts_strong_secret_and_dev_accepts_default(monkeypatch):
+    _settings(monkeypatch, "production", "k3J9x" * 10).require_secure()
+    _settings(monkeypatch, "development", "change-me-to-a-long-random-string-of-32-plus-chars").require_secure()
+
+
+def test_seed_password_rules(monkeypatch):
+    import app.seed as seed
+
+    monkeypatch.delenv("SEED_X", raising=False)
+    monkeypatch.setattr(seed, "get_settings", lambda: _settings(monkeypatch, "development", "x" * 40))
+    assert seed_password("SEED_X", "Admin@12345") == "Admin@12345"
+    monkeypatch.setattr(seed, "get_settings", lambda: _settings(monkeypatch, "production", "x" * 40))
+    with pytest.raises(RuntimeError, match="SEED_X"):
+        seed_password("SEED_X", "Admin@12345")
+    monkeypatch.setenv("SEED_X", "Admin@12345")
+    with pytest.raises(RuntimeError):
+        seed_password("SEED_X", "Admin@12345")
+    monkeypatch.setenv("SEED_X", "a-real-long-password")
+    assert seed_password("SEED_X", "Admin@12345") == "a-real-long-password"
+
+
+# ------------------------------------------------------------ regulatory default
+def test_silent_policy_gets_36_month_ped_default():
+    from app.services.extract import rule_extract
+
+    out = rule_extract([Segment("C-1", "Sum Insured", 1, "The sum insured is INR 3,00,000.")], "")
+    assert out["values"]["ped_wait_months"] == 36 and out["confidence"]["ped_wait_months"] < 0.5
+
+
+# ------------------------------------------------------------ LLM failures are counted, not hidden
+def test_llm_failure_is_recorded(monkeypatch):
+    import anthropic
+
+    from app.services import extract as ex
+    from app.services import llm_status
+
+    class Boom:
+        def __init__(self, *a, **k):
+            raise RuntimeError("bad credentials")
+
+    llm_status.reset()
+    monkeypatch.setattr(ex.get_settings(), "llm_enabled", "on")
+    monkeypatch.setattr(anthropic, "Anthropic", Boom)
+    out = ex.extract([CLAUSE], CLAUSE.text)
+    assert out["method"] == "rules (LLM failed)"
+    s = llm_status.snapshot()["extract"]
+    assert s["failed"] == 1 and s["fallback_rate"] == 1.0 and "bad credentials" in s["last_error"]
+    llm_status.reset()

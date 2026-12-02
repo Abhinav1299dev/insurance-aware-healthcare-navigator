@@ -1,4 +1,5 @@
 """M2 pipeline: PDF -> pages -> clauses -> coverage record, stored in the database."""
+
 from __future__ import annotations
 
 from sqlalchemy.orm import Session
@@ -17,8 +18,9 @@ def process(db: Session, policy: Policy, data: bytes) -> Policy:
         ex = extract.extract(segs, full)
         policy.clauses.clear()
         for s in segs:
-            policy.clauses.append(Clause(code=s.code, title=s.title, page=s.page, text=s.text,
-                                         category=extract.categorise(s)))
+            policy.clauses.append(
+                Clause(code=s.code, title=s.title, page=s.page, text=s.text, category=extract.categorise(s))
+            )
         vals = ex["values"]
         policy.coverage = vals
         policy.confidence = {**ex["confidence"], "_evidence": ex["evidence"], "_clause_map": ex["clause_map"]}

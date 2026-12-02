@@ -31,15 +31,22 @@ def list_policies(user: User = Depends(current_user), db: Session = Depends(get_
 
 
 @router.post("", response_model=PolicyDetail, status_code=201)
-async def upload(file: UploadFile = File(...), name: str = Form(""), user: User = Depends(current_user),
-                 db: Session = Depends(get_db)):
+async def upload(
+    file: UploadFile = File(...),
+    name: str = Form(""),
+    user: User = Depends(current_user),
+    db: Session = Depends(get_db),
+):
     data = await file.read()
     if len(data) > MAX_BYTES:
         raise HTTPException(413, "File larger than 20 MB")
     if not data.startswith(b"%PDF"):
         raise HTTPException(415, "Please upload a PDF policy document")
-    p = Policy(owner_id=user.id, name=name or (file.filename or "Policy").rsplit(".", 1)[0],
-               filename=file.filename or "policy.pdf")
+    p = Policy(
+        owner_id=user.id,
+        name=name or (file.filename or "Policy").rsplit(".", 1)[0],
+        filename=file.filename or "policy.pdf",
+    )
     db.add(p)
     db.commit()
     path = get_settings().upload_dir / f"policy_{p.id}.pdf"
@@ -62,8 +69,7 @@ def get_file(pid: int, user: User = Depends(current_user), db: Session = Depends
 
 
 @router.patch("/{pid}/coverage", response_model=PolicyDetail)
-def update_coverage(pid: int, body: CoverageUpdate, user: User = Depends(current_user),
-                    db: Session = Depends(get_db)):
+def update_coverage(pid: int, body: CoverageUpdate, user: User = Depends(current_user), db: Session = Depends(get_db)):
     """Human-in-the-loop correction: edited fields get confidence 1.0 and source 'user'."""
     p = _own(db, pid, user)
     cov, conf = dict(p.coverage or {}), dict(p.confidence or {})

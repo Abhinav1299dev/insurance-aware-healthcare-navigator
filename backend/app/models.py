@@ -1,6 +1,6 @@
 from __future__ import annotations
 
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 
 from sqlalchemy import JSON, Boolean, DateTime, Float, ForeignKey, Integer, String, Text
 from sqlalchemy.orm import Mapped, mapped_column, relationship
@@ -9,7 +9,7 @@ from app.db import Base
 
 
 def now() -> datetime:
-    return datetime.now(timezone.utc)
+    return datetime.now(UTC)
 
 
 class User(Base):
@@ -42,8 +42,9 @@ class Policy(Base):
     error: Mapped[str | None] = mapped_column(Text, nullable=True)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=now)
     owner: Mapped[User] = relationship(back_populates="policies")
-    clauses: Mapped[list[Clause]] = relationship(back_populates="policy", cascade="all, delete-orphan",
-                                                 order_by="Clause.id")
+    clauses: Mapped[list[Clause]] = relationship(
+        back_populates="policy", cascade="all, delete-orphan", order_by="Clause.id"
+    )
 
 
 class Clause(Base):
@@ -70,10 +71,10 @@ class Hospital(Base):
     beds: Mapped[int] = mapped_column(Integer, default=100)
     rating: Mapped[float] = mapped_column(Float, default=4.0)
     phone: Mapped[str] = mapped_column(String(40), default="")
-    specialties: Mapped[dict] = mapped_column(JSON, default=dict)   # specialty -> volume 0..1
-    rooms: Mapped[dict] = mapped_column(JSON, default=dict)         # category -> daily rent
-    packages: Mapped[dict] = mapped_column(JSON, default=dict)      # procedure -> {package, share, days}
-    networks: Mapped[list] = mapped_column(JSON, default=list)      # insurer names with cashless tie-up
+    specialties: Mapped[dict] = mapped_column(JSON, default=dict)  # specialty -> volume 0..1
+    rooms: Mapped[dict] = mapped_column(JSON, default=dict)  # category -> daily rent
+    packages: Mapped[dict] = mapped_column(JSON, default=dict)  # procedure -> {package, share, days}
+    networks: Mapped[list] = mapped_column(JSON, default=list)  # insurer names with cashless tie-up
 
 
 class Recommendation(Base):

@@ -4,6 +4,7 @@ Digital pages use the PDF text layer (PyMuPDF). Pages with almost no text are
 treated as scanned and sent to Tesseract OCR when it is installed. Clause
 segmentation splits the text at numbered headings and keeps the page number
 so explanations can cite "clause C-21, page 13"."""
+
 from __future__ import annotations
 
 import io
@@ -61,7 +62,8 @@ def read_pdf(data: bytes) -> list[Page]:
 # A heading looks like "C-21 Specific waiting periods", "4.2 Room rent", "Excl08 Cosmetic surgery".
 HEADING = re.compile(
     r"^\s*(?P<code>(?:C|Clause)[-\s]?\d{1,3}|Excl\s?\d{1,3}|\d{1,2}(?:\.\d{1,2}){0,2})[.):\s]+"
-    r"(?P<title>[A-Z][A-Za-z0-9 ,/&()'\-]{2,80})\s*$")
+    r"(?P<title>[A-Z][A-Za-z0-9 ,/&()'\-]{2,80})\s*$"
+)
 
 
 def _norm_code(raw: str, n: int) -> str:
