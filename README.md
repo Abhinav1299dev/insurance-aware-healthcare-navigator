@@ -1,5 +1,8 @@
 # CareNavigator: Insurance-Aware Healthcare Navigator (P51)
 
+[![CI](https://github.com/Abhinav1299dev/insurance-aware-healthcare-navigator/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/Abhinav1299dev/insurance-aware-healthcare-navigator/actions/workflows/ci.yml)
+[![CodeQL](https://github.com/Abhinav1299dev/insurance-aware-healthcare-navigator/actions/workflows/codeql.yml/badge.svg?branch=main)](https://github.com/Abhinav1299dev/insurance-aware-healthcare-navigator/actions/workflows/codeql.yml)
+
 Capstone project, Group P51, Dr. Vishwanath Karad MIT World Peace University, Pune (2026-27).
 Guide: Dr. Reshma Sonar. Team: Abhinav Yadav, Naresh Panjiyar.
 
@@ -16,7 +19,7 @@ explains each ranking with the policy clauses behind it.
 | M3 Matching and cost | Eligibility rules (initial, specific and PED waiting periods, exclusions, network, sum insured) and the out-of-pocket estimator (room-rent proration, sub-limit, deductible, co-pay) |
 | M4 Clause retrieval | BM25 + dense (LSA offline, or MiniLM via fastembed), fused with reciprocal rank fusion (k = 60, top 4), procedure-synonym query expansion |
 | M5 Ranking and explanation | LightGBM LambdaRank with TreeSHAP contributions; grounded explanation composer; optional Claude rewrite accepted only if a validator confirms every cited clause and rupee figure |
-| M6 Platform | FastAPI, SQLAlchemy (SQLite or PostgreSQL), audit log of every API call, React (Vite) frontend, Docker |
+| M6 Platform | FastAPI, SQLAlchemy + Alembic (SQLite or PostgreSQL), httpOnly cookie sessions, audit log, request IDs and structured logs, React (Vite) frontend, Docker |
 
 The ranker is trained on **synthetic utility-derived labels** until real outcome data exists, and the admin
 console says so. User feedback ("was this helpful?") is stored and used when an admin retrains the model.
@@ -36,10 +39,16 @@ backend/app/
   services/explain.py    explanation composer and validator       (M5)
   services/recommend.py  orchestration                             (M3/M5)
   routers/               auth, policies, recommendations, admin    (M6)
+  observability.py       request IDs, JSON logs
   sample_data.py, seed.py  demo hospitals, policies and accounts
-backend/tests/           24 tests (decision core + API)
-frontend/src/            React app (pages/, components/)
+backend/migrations/      Alembic schema migrations
+backend/evaluation/      gold annotations, metrics, retrieval ablation
+backend/tests/           81 backend tests
+frontend/src/            React app (pages/, components/), 22 Vitest tests
+docs/adr/                architecture decision records
 ```
+
+See [CLAUDE.md](CLAUDE.md) for the design rules and [docs/adr](docs/adr/README.md) for why each design was chosen.
 
 ## Run locally
 
@@ -97,18 +106,30 @@ Set `ANTHROPIC_API_KEY` to turn on two optional steps (model `claude-opus-5-5`, 
 
 Without a key, the rule extractor and template explanations are used. Everything else works the same.
 
-## Tests
+## Tests and quality checks
 
 ```bash
 cd backend
 ../.venv/bin/ruff check . && ../.venv/bin/ruff format --check .
 ../.venv/bin/python -m pytest -q
+../.venv/bin/python -m evaluation.run        # evaluation report
+
+cd ../frontend
+npm run lint && npm test && npm run build
 ```
 
-GitHub Actions runs the same lint, format and test steps, builds the frontend and builds the Docker image on every push
-and pull request (`.github/workflows/ci.yml`).
+On every push and pull request, GitHub Actions (`.github/workflows/ci.yml`) runs all of the above, builds the
+Docker image, starts it and waits for the readiness probe. CodeQL scans the Python and JavaScript code, and
+Dependabot proposes weekly dependency updates. `main` is protected: changes arrive through pull requests from
+`develop` with CI passing. See [CONTRIBUTING.md](CONTRIBUTING.md).
 
 ## Operations
+
+- **Health:** `GET /api/health` (liveness) and `GET /api/health/ready` (database and ranker; 503 until ready). The
+  Docker image uses the readiness probe as its `HEALTHCHECK`.
+- **Logs:** every response has an `X-Request-ID`, and the same ID appears on every log line for that request.
+  `LOG_FORMAT=json` (the Docker default) writes one JSON object per line.
+- **Security:** see [SECURITY.md](SECURITY.md) for reporting and the deployment checklist.
 
 - **Claude status:** `GET /api/admin/llm` (admin) shows successful calls, validator rejections, failures and the last
   error for extraction and explanations. Both steps fall back to rules/templates, so check this after setting a key.
