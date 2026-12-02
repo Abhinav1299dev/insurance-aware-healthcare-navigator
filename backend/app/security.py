@@ -1,7 +1,8 @@
 """Password hashing (bcrypt), JWT access tokens and role-based access control."""
+
 from __future__ import annotations
 
-from datetime import datetime, timedelta, timezone
+from datetime import UTC, datetime, timedelta
 
 import bcrypt
 import jwt
@@ -30,9 +31,14 @@ def verify_password(pw: str, hashed: str) -> bool:
 
 def create_token(user: User) -> str:
     s = get_settings()
-    now = datetime.now(timezone.utc)
-    payload = {"sub": str(user.id), "email": user.email, "role": user.role,
-               "iat": now, "exp": now + timedelta(minutes=s.jwt_minutes)}
+    now = datetime.now(UTC)
+    payload = {
+        "sub": str(user.id),
+        "email": user.email,
+        "role": user.role,
+        "iat": now,
+        "exp": now + timedelta(minutes=s.jwt_minutes),
+    }
     return jwt.encode(payload, s.jwt_secret, algorithm="HS256")
 
 
@@ -40,14 +46,15 @@ def decode_token(token: str) -> dict:
     return jwt.decode(token, get_settings().jwt_secret, algorithms=["HS256"])
 
 
-def current_user(request: Request, cred: HTTPAuthorizationCredentials | None = Depends(_bearer),
-                 db: Session = Depends(get_db)) -> User:
+def current_user(
+    request: Request, cred: HTTPAuthorizationCredentials | None = Depends(_bearer), db: Session = Depends(get_db)
+) -> User:
     if cred is None:
         raise HTTPException(status.HTTP_401_UNAUTHORIZED, "Not authenticated")
     try:
         data = decode_token(cred.credentials)
     except jwt.PyJWTError:
-        raise HTTPException(status.HTTP_401_UNAUTHORIZED, "Invalid or expired token")
+        raise HTTPException(status.HTTP_401_UNAUTHORIZED, "Invalid or expired token") from None
     user = db.get(User, int(data["sub"]))
     if not user or not user.active:
         raise HTTPException(status.HTTP_401_UNAUTHORIZED, "User not found or disabled")
@@ -60,4 +67,5 @@ def require_role(*roles: str):
         if user.role not in roles:
             raise HTTPException(status.HTTP_403_FORBIDDEN, f"Requires role: {', '.join(roles)}")
         return user
+
     return dep

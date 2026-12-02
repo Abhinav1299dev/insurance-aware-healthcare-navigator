@@ -14,8 +14,14 @@ router = APIRouter(prefix="/api/auth", tags=["auth"])
 def register(body: RegisterIn, db: Session = Depends(get_db)):
     if db.scalar(select(User).where(User.email == body.email.lower())):
         raise HTTPException(status.HTTP_409_CONFLICT, "An account with this email already exists")
-    u = User(name=body.name, email=body.email.lower(), password_hash=hash_password(body.password),
-             role="patient", age=body.age, city=body.city)
+    u = User(
+        name=body.name,
+        email=body.email.lower(),
+        password_hash=hash_password(body.password),
+        role="patient",
+        age=body.age,
+        city=body.city,
+    )
     db.add(u)
     db.commit()
     db.refresh(u)

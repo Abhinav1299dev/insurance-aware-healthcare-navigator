@@ -1,4 +1,5 @@
 """FastAPI entry point (M6): routing, CORS, audit logging, startup tasks."""
+
 from __future__ import annotations
 
 import logging
@@ -25,20 +26,35 @@ settings = get_settings()
 
 @asynccontextmanager
 async def lifespan(app: FastAPI):
+    settings.require_secure()
     init_db()
     from app.seed import seed_if_empty
+
     seed_if_empty()
     ranker.load_or_train()
     yield
 
 
-app = FastAPI(title=settings.app_name, version="1.0.0", lifespan=lifespan,
-              description="Explainable AI for insurance-aware healthcare navigation (Group P51).")
-app.add_middleware(CORSMiddleware, allow_origins=settings.cors_origins, allow_credentials=True,
-                   allow_methods=["*"], allow_headers=["*"])
+app = FastAPI(
+    title=settings.app_name,
+    version="1.0.0",
+    lifespan=lifespan,
+    description="Explainable AI for insurance-aware healthcare navigation (Group P51).",
+)
+app.add_middleware(
+    CORSMiddleware,
+    allow_origins=settings.cors_origins,
+    allow_credentials=True,
+    allow_methods=["*"],
+    allow_headers=["*"],
+)
 
-ACTIONS = {("POST", "/api/auth/login"): "login", ("POST", "/api/auth/register"): "register",
-           ("POST", "/api/policies"): "policy.upload", ("POST", "/api/recommendations"): "recommend"}
+ACTIONS = {
+    ("POST", "/api/auth/login"): "login",
+    ("POST", "/api/auth/register"): "register",
+    ("POST", "/api/policies"): "policy.upload",
+    ("POST", "/api/recommendations"): "recommend",
+}
 
 
 @app.middleware("http")
@@ -61,9 +77,18 @@ async def audit(request: Request, call_next):
             action = ".".join(parts[:3]) + ("" if request.method == "GET" else f".{request.method.lower()}")
         try:
             with SessionLocal() as db:
-                db.add(AuditLog(user_id=uid, user_email=email, method=request.method, path=path[:255],
-                                status=response.status_code, duration_ms=int((time.perf_counter() - t0) * 1000),
-                                ip=request.client.host if request.client else "", action=action[:80]))
+                db.add(
+                    AuditLog(
+                        user_id=uid,
+                        user_email=email,
+                        method=request.method,
+                        path=path[:255],
+                        status=response.status_code,
+                        duration_ms=int((time.perf_counter() - t0) * 1000),
+                        ip=request.client.host if request.client else "",
+                        action=action[:80],
+                    )
+                )
                 db.commit()
         except Exception:  # audit must never break the request
             logging.getLogger("audit").exception("audit write failed")

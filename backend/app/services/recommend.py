@@ -1,5 +1,6 @@
 """M3 + M5 orchestration: policy coverage + requirement + hospitals -> ranked,
 explained recommendations."""
+
 from __future__ import annotations
 
 import math
@@ -16,11 +17,20 @@ from app.services import explain, retrieval
 from app.services.ranker import FEATURES, ranker
 
 AREAS = {
-    "Kothrud": (18.5074, 73.8077), "Baner": (18.5590, 73.7868), "Aundh": (18.5580, 73.8075),
-    "Shivajinagar": (18.5308, 73.8475), "Camp": (18.5135, 73.8770), "Hadapsar": (18.5089, 73.9260),
-    "Viman Nagar": (18.5679, 73.9143), "Kharadi": (18.5515, 73.9348), "Wakad": (18.5987, 73.7650),
-    "Hinjewadi": (18.5913, 73.7389), "Swargate": (18.5018, 73.8636), "Pimpri": (18.6298, 73.7997),
-    "Katraj": (18.4575, 73.8677), "Deccan": (18.5167, 73.8411),
+    "Kothrud": (18.5074, 73.8077),
+    "Baner": (18.5590, 73.7868),
+    "Aundh": (18.5580, 73.8075),
+    "Shivajinagar": (18.5308, 73.8475),
+    "Camp": (18.5135, 73.8770),
+    "Hadapsar": (18.5089, 73.9260),
+    "Viman Nagar": (18.5679, 73.9143),
+    "Kharadi": (18.5515, 73.9348),
+    "Wakad": (18.5987, 73.7650),
+    "Hinjewadi": (18.5913, 73.7389),
+    "Swargate": (18.5018, 73.8636),
+    "Pimpri": (18.6298, 73.7997),
+    "Katraj": (18.4575, 73.8677),
+    "Deccan": (18.5167, 73.8411),
 }
 
 
@@ -33,7 +43,14 @@ def haversine(a: tuple[float, float], b: tuple[float, float]) -> float:
 
 def in_network(h: Hospital, insurer: str) -> bool:
     ins = insurer.lower().split(" insurance")[0].strip()
-    return any(ins and (n.lower().startswith(ins) or ins.startswith(n.lower().split(" insurance")[0])) for n in h.networks)
+    return any(
+        ins and (n.lower().startswith(ins) or ins.startswith(n.lower().split(" insurance")[0])) for n in h.networks
+    )
+
+
+def _int_or(value, default: int) -> int:
+    """A stated 0 (e.g. "no waiting period") is kept; only a missing value takes the default."""
+    return default if value is None else int(value)
 
 
 def coverage_from_policy(p: Policy, hospitals: list[Hospital]) -> D.Coverage:
@@ -45,15 +62,27 @@ def coverage_from_policy(p: Policy, hospitals: list[Hospital]) -> D.Coverage:
         pct = v["room_rent_cap"] / si
     start = date.fromisoformat(v["policy_start"]) if v.get("policy_start") else date.today()
     return D.Coverage(
-        sum_insured=si, room_rent_pct=float(pct if pct is not None else 1.0),
-        copay_pct=float(v.get("copay_pct") or 0), copay_min_age=v.get("copay_min_age"),
-        deductible=int(v.get("deductible") or 0), initial_wait_days=int(v.get("initial_wait_days") or 30),
-        ped_wait_months=int(v.get("ped_wait_months") or 48), specific_waits=dict(v.get("specific_waits") or {}),
-        exclusions=list(v.get("exclusions") or []), sub_limits=dict(v.get("sub_limits") or {}),
+        sum_insured=si,
+        room_rent_pct=float(pct if pct is not None else 1.0),
+        copay_pct=float(v.get("copay_pct") or 0),
+        copay_min_age=v.get("copay_min_age"),
+        deductible=int(v.get("deductible") or 0),
+        initial_wait_days=_int_or(v.get("initial_wait_days"), D.INITIAL_WAIT_DAYS),
+        ped_wait_months=_int_or(v.get("ped_wait_months"), D.PED_WAIT_MAX_MONTHS),
+        specific_waits=dict(v.get("specific_waits") or {}),
+        exclusions=list(v.get("exclusions") or []),
+        sub_limits=dict(v.get("sub_limits") or {}),
         network=[h.id for h in hospitals if in_network(h, p.insurer or v.get("insurer", ""))],
-        policy_start=start, si_used=int(v.get("si_used") or 0),
-        clauses={"initial": cm.get("initial"), "specific": cm.get("specific"), "ped": cm.get("ped"),
-                 "exclusion": cm.get("exclusion"), "network": cm.get("network"), "si": cm.get("si")},
+        policy_start=start,
+        si_used=int(v.get("si_used") or 0),
+        clauses={
+            "initial": cm.get("initial"),
+            "specific": cm.get("specific"),
+            "ped": cm.get("ped"),
+            "exclusion": cm.get("exclusion"),
+            "network": cm.get("network"),
+            "si": cm.get("si"),
+        },
     )
 
 
@@ -63,9 +92,15 @@ def recommend(p: Policy, hospitals: list[Hospital], req: dict) -> dict:
     meta = PROCEDURES.get(proc, {"specialty": "general_surgery"})
     cov = coverage_from_policy(p, hospitals)
     cm = (p.confidence or {}).get("_clause_map", {})
-    r = D.Requirement(proc, date.fromisoformat(req["admission"]), int(req["age"]),
-                      declared_ped=req.get("declared_ped") or [], ped_related=bool(req.get("ped_related")),
-                      accident=bool(req.get("accident")), budget=int(req.get("budget") or 100000))
+    r = D.Requirement(
+        proc,
+        date.fromisoformat(req["admission"]),
+        int(req["age"]),
+        declared_ped=req.get("declared_ped") or [],
+        ped_related=bool(req.get("ped_related")),
+        accident=bool(req.get("accident")),
+        budget=int(req.get("budget") or 100000),
+    )
     origin = AREAS.get(req.get("area") or "Kothrud", AREAS["Kothrud"])
     room_cat = req.get("room_category") or "twin"
     max_km = float(req.get("max_distance_km") or 25)
@@ -84,14 +119,30 @@ def recommend(p: Policy, hospitals: list[Hospital], req: dict) -> dict:
             excluded.append({"id": h.id, "name": h.name, "reason": "Not NABH accredited"})
             continue
         rent = (h.rooms or {}).get(room_cat) or min((h.rooms or {"x": 0}).values())
-        eh = D.Hospital(h.id, h.name, int(pk["package"]), float(pk.get("share", 0.4)), int(rent),
-                        int(pk.get("days", 3)), dist, h.nabh, float((h.specialties or {}).get(meta["specialty"], 0.3)))
+        eh = D.Hospital(
+            h.id,
+            h.name,
+            int(pk["package"]),
+            float(pk.get("share", 0.4)),
+            int(rent),
+            int(pk.get("days", 3)),
+            dist,
+            h.nabh,
+            float((h.specialties or {}).get(meta["specialty"], 0.3)),
+        )
         res = D.check_eligibility(r, cov, eh)
         v = D.verdict(res)
         if v == "not covered":
             failed = [x for x in res if not x.passed and x.blocking]
-            excluded.append({"id": h.id, "name": h.name, "reason": "; ".join(x.reason for x in failed),
-                             "clause": failed[0].clause_id if failed else None, "coverage_block": True})
+            excluded.append(
+                {
+                    "id": h.id,
+                    "name": h.name,
+                    "reason": "; ".join(x.reason for x in failed),
+                    "clause": failed[0].clause_id if failed else None,
+                    "coverage_block": True,
+                }
+            )
             continue
         est = D.estimate_oop(r, cov, eh)
         x = D.features(r, cov, eh, est)
@@ -107,19 +158,40 @@ def recommend(p: Policy, hospitals: list[Hospital], req: dict) -> dict:
             row = rows[i]
             h, est = row["h"], row["est"]
             item = {
-                "rank": rank, "id": h.id, "name": h.name, "area": h.area, "lat": h.lat, "lon": h.lon,
-                "phone": h.phone, "beds": h.beds, "rating": h.rating, "nabh": h.nabh,
-                "distance_km": row["eh"].distance_km, "verdict": row["verdict"],
-                "cashless": h.id in cov.network, "room_category": room_cat,
-                "room_label": ROOM_CATEGORIES.get(room_cat, room_cat), "room_rent": row["rent"],
-                "room_limit": round(cov.room_limit), "stay_days": row["eh"].stay_days,
+                "rank": rank,
+                "id": h.id,
+                "name": h.name,
+                "area": h.area,
+                "lat": h.lat,
+                "lon": h.lon,
+                "phone": h.phone,
+                "beds": h.beds,
+                "rating": h.rating,
+                "nabh": h.nabh,
+                "distance_km": row["eh"].distance_km,
+                "verdict": row["verdict"],
+                "cashless": h.id in cov.network,
+                "room_category": room_cat,
+                "room_label": ROOM_CATEGORIES.get(room_cat, room_cat),
+                "room_rent": row["rent"],
+                "room_limit": round(cov.room_limit),
+                "stay_days": row["eh"].stay_days,
                 "sum_insured": cov.sum_insured,
-                "score": round(float(scores[i]), 4), "base": round(base, 4),
+                "score": round(float(scores[i]), 4),
+                "base": round(base, 4),
                 "features": {f: round(row["x"][f], 4) for f in FEATURES},
                 "contrib": {f: round(float(phi[i][j]), 4) for j, f in enumerate(FEATURES)},
                 "cost": {k: (round(v, 2) if isinstance(v, float) else v) for k, v in asdict(est).items()},
-                "rules": [{"rule": x.rule, "passed": x.passed, "reason": x.reason, "clause": x.clause_id,
-                           "blocking": x.blocking} for x in row["res"]],
+                "rules": [
+                    {
+                        "rule": x.rule,
+                        "passed": x.passed,
+                        "reason": x.reason,
+                        "clause": x.clause_id,
+                        "blocking": x.blocking,
+                    }
+                    for x in row["res"]
+                ],
                 "within_budget": est.oop <= r.budget,
             }
             item["explanation"] = explain.template(item, label(proc), cm)
@@ -137,10 +209,22 @@ def recommend(p: Policy, hospitals: list[Hospital], req: dict) -> dict:
     if not results and blocked:
         summary = {"status": "not_covered", "reason": blocked[0]["reason"], "clause": blocked[0].get("clause")}
     return {
-        "procedure": proc, "procedure_label": label(proc), "results": results, "excluded": excluded,
-        "summary": summary, "evidence": evidence, "ranker": ranker.kind, "retrieval": idx.dense_name,
-        "coverage": {"sum_insured": cov.sum_insured, "room_limit": round(cov.room_limit), "copay_pct": cov.copay_pct,
-                     "copay_min_age": cov.copay_min_age, "deductible": cov.deductible,
-                     "policy_start": cov.policy_start.isoformat(), "network_count": len(cov.network)},
+        "procedure": proc,
+        "procedure_label": label(proc),
+        "results": results,
+        "excluded": excluded,
+        "summary": summary,
+        "evidence": evidence,
+        "ranker": ranker.kind,
+        "retrieval": idx.dense_name,
+        "coverage": {
+            "sum_insured": cov.sum_insured,
+            "room_limit": round(cov.room_limit),
+            "copay_pct": cov.copay_pct,
+            "copay_min_age": cov.copay_min_age,
+            "deductible": cov.deductible,
+            "policy_start": cov.policy_start.isoformat(),
+            "network_count": len(cov.network),
+        },
         "latency_ms": int((time.perf_counter() - t0) * 1000),
     }

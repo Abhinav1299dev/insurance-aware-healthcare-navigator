@@ -1,4 +1,5 @@
 """Application settings, read from environment variables (or a .env file)."""
+
 from __future__ import annotations
 
 import os
@@ -22,9 +23,20 @@ def _load_dotenv() -> None:
 _load_dotenv()
 
 
+# Placeholder secrets that ship in this repository (config defaults, .env.example,
+# docker-compose). They are public, so a token signed with one can be forged.
+PUBLIC_JWT_SECRETS = {
+    "dev-only-secret-change-me-in-production-0123456789",
+    "change-me-to-a-long-random-string-of-32-plus-chars",
+}
+MIN_SECRET_LEN = 32
+
+
 class Settings:
     def __init__(self) -> None:
         self.app_name = "Insurance-Aware Healthcare Navigator"
+        # "development" allows the built-in demo secrets; anything else (e.g. "production") does not.
+        self.app_env = os.getenv("APP_ENV", "development").strip().lower()
         self.database_url = os.getenv("DATABASE_URL", f"sqlite:///{BASE_DIR / 'navigator.db'}")
         self.jwt_secret = os.getenv("JWT_SECRET", "dev-only-secret-change-me-in-production-0123456789")
         self.jwt_minutes = int(os.getenv("JWT_MINUTES", "480"))
@@ -40,6 +52,20 @@ class Settings:
         self.top_k = 4
         self.upload_dir.mkdir(parents=True, exist_ok=True)
         self.model_dir.mkdir(parents=True, exist_ok=True)
+
+    @property
+    def is_development(self) -> bool:
+        return self.app_env == "development"
+
+    def require_secure(self) -> None:
+        """Refuse to start outside development with a public or weak JWT secret."""
+        if self.is_development:
+            return
+        if self.jwt_secret in PUBLIC_JWT_SECRETS or len(self.jwt_secret) < MIN_SECRET_LEN:
+            raise RuntimeError(
+                f"APP_ENV={self.app_env}: set JWT_SECRET to a random string of at least "
+                f"{MIN_SECRET_LEN} characters (the repository defaults are public)."
+            )
 
     @property
     def use_llm(self) -> bool:

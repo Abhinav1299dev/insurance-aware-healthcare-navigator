@@ -9,12 +9,13 @@ source of the model is never hidden.
 
 Explanations. LightGBM's pred_contrib returns exact TreeSHAP values per
 feature plus a base value; score = base + sum(contributions)."""
+
 from __future__ import annotations
 
 import json
 import logging
 import threading
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 
 import numpy as np
 
@@ -32,14 +33,16 @@ def _synthetic(n_groups: int = 600, seed: int = 7):
     X, y, groups = [], [], []
     for _ in range(n_groups):
         m = int(rng.integers(3, 9))
-        g = np.column_stack([
-            rng.random(m) < 0.65,                     # cashless
-            np.clip(rng.beta(2.2, 1.6, m), 0, 1),     # affordability
-            np.clip(rng.beta(2, 1.5, m), 0, 1),       # proximity
-            rng.random(m) < 0.7,                      # nabh
-            np.clip(rng.beta(2, 2, m), 0, 1),         # volume
-            np.clip((rng.normal(4.1, 0.35, m) - 3) / 2, 0, 1),  # rating, scaled
-        ]).astype(float)
+        g = np.column_stack(
+            [
+                rng.random(m) < 0.65,  # cashless
+                np.clip(rng.beta(2.2, 1.6, m), 0, 1),  # affordability
+                np.clip(rng.beta(2, 1.5, m), 0, 1),  # proximity
+                rng.random(m) < 0.7,  # nabh
+                np.clip(rng.beta(2, 2, m), 0, 1),  # volume
+                np.clip((rng.normal(4.1, 0.35, m) - 3) / 2, 0, 1),  # rating, scaled
+            ]
+        ).astype(float)
         u = g @ np.array([UTILITY_W[f] for f in FEATURES]) + 0.04 * g[:, 5] + rng.normal(0, 0.03, m)
         # graded relevance from within-group order (top -> 3)
         order = np.argsort(-u)
@@ -77,6 +80,7 @@ class Ranker:
     def train(self, feedback_rows: list[tuple[list[float], int, int]]):
         """feedback_rows: (features, label, group_id)."""
         import lightgbm as lgb
+
         with _lock:
             X, y, groups = _synthetic()
             n_fb = 0
@@ -96,20 +100,43 @@ class Ranker:
             idx = int(sum(groups[:cut]))
             dtrain = lgb.Dataset(X[:idx], y[:idx], group=groups[:cut], feature_name=FEATURES)
             dvalid = lgb.Dataset(X[idx:], y[idx:], group=groups[cut:], reference=dtrain)
-            params = {"objective": "lambdarank", "metric": "ndcg", "ndcg_eval_at": [3], "learning_rate": 0.05,
-                      "num_leaves": 15, "min_data_in_leaf": 20, "verbosity": -1, "seed": 7,
-                      "label_gain": [0, 1, 3, 7]}
+            params = {
+                "objective": "lambdarank",
+                "metric": "ndcg",
+                "ndcg_eval_at": [3],
+                "learning_rate": 0.05,
+                "num_leaves": 15,
+                "min_data_in_leaf": 20,
+                "verbosity": -1,
+                "seed": 7,
+                "label_gain": [0, 1, 3, 7],
+            }
             ev: dict = {}
-            booster = lgb.train(params, dtrain, num_boost_round=300, valid_sets=[dvalid], valid_names=["valid"],
-                                callbacks=[lgb.early_stopping(30, verbose=False), lgb.record_evaluation(ev)])
-            ndcg = ev["valid"]["ndcg@3"][booster.best_iteration - 1] if booster.best_iteration else ev["valid"]["ndcg@3"][-1]
+            booster = lgb.train(
+                params,
+                dtrain,
+                num_boost_round=300,
+                valid_sets=[dvalid],
+                valid_names=["valid"],
+                callbacks=[lgb.early_stopping(30, verbose=False), lgb.record_evaluation(ev)],
+            )
+            ndcg = (
+                ev["valid"]["ndcg@3"][booster.best_iteration - 1]
+                if booster.best_iteration
+                else ev["valid"]["ndcg@3"][-1]
+            )
             booster.save_model(str(self.path))
             self.booster, self.kind = booster, "lightgbm"
-            self.meta = {"trained_at": datetime.now(timezone.utc).isoformat(), "groups": len(groups),
-                         "rows": int(len(y)), "feedback_rows": n_fb, "best_iteration": booster.best_iteration,
-                         "valid_ndcg_at_3": round(float(ndcg), 4),
-                         "label_source": "synthetic utility-derived labels + user feedback",
-                         "features": FEATURES}
+            self.meta = {
+                "trained_at": datetime.now(UTC).isoformat(),
+                "groups": len(groups),
+                "rows": int(len(y)),
+                "feedback_rows": n_fb,
+                "best_iteration": booster.best_iteration,
+                "valid_ndcg_at_3": round(float(ndcg), 4),
+                "label_source": "synthetic utility-derived labels + user feedback",
+                "features": FEATURES,
+            }
             self.meta_path.write_text(json.dumps(self.meta, indent=2))
             return self.meta
 
@@ -130,7 +157,7 @@ class Ranker:
             return {f: UTILITY_W[f] for f in FEATURES}
         g = self.booster.feature_importance("gain")
         tot = float(g.sum()) or 1.0
-        return {f: round(float(v) / tot, 4) for f, v in zip(FEATURES, g)}
+        return {f: round(float(v) / tot, 4) for f, v in zip(FEATURES, g, strict=True)}
 
 
 ranker = Ranker()

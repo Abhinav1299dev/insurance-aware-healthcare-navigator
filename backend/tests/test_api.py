@@ -1,11 +1,13 @@
 """API tests: auth/RBAC, policy extraction (M2), retrieval (M4), recommendation,
 explanation validator (M5) and audit logging (M6). Uses a temporary database."""
+
 import os
 import tempfile
 
 _tmp = tempfile.mkdtemp()
-os.environ.update(DATABASE_URL=f"sqlite:///{_tmp}/test.db", UPLOAD_DIR=f"{_tmp}/up", MODEL_DIR=f"{_tmp}/models",
-                  LLM_ENABLED="off")
+os.environ.update(
+    DATABASE_URL=f"sqlite:///{_tmp}/test.db", UPLOAD_DIR=f"{_tmp}/up", MODEL_DIR=f"{_tmp}/models", LLM_ENABLED="off"
+)
 
 import pytest  # noqa: E402
 from fastapi.testclient import TestClient  # noqa: E402
@@ -43,7 +45,10 @@ def policy_id(client, h, name):
 
 def test_auth_required_and_bad_password(client):
     assert client.get("/api/policies").status_code == 401
-    assert client.post("/api/auth/login", json={"email": "patient@navigator.local", "password": "wrong"}).status_code == 401
+    assert (
+        client.post("/api/auth/login", json={"email": "patient@navigator.local", "password": "wrong"}).status_code
+        == 401
+    )
 
 
 def test_register_and_duplicate(client):
@@ -76,7 +81,9 @@ def test_upload_rejects_non_pdf_and_accepts_pdf(client, patient):
 
 def test_hybrid_search_finds_waiting_clause(client, patient):
     pid = policy_id(client, patient, "Suraksha")
-    r = client.get(f"/api/policies/{pid}/search", params={"q": "waiting period for knee replacement"}, headers=patient).json()
+    r = client.get(
+        f"/api/policies/{pid}/search", params={"q": "waiting period for knee replacement"}, headers=patient
+    ).json()
     assert "C-21" in [x["code"] for x in r["results"]] and len(r["results"]) == 4
     # the query the rule engine issues for this rule must put the clause first
     q = retrieval.query_for("specific_waiting_period", "Total knee replacement")
@@ -86,38 +93,71 @@ def test_hybrid_search_finds_waiting_clause(client, patient):
 
 def test_recommend_rank_cost_and_explain(client, patient):
     pid = policy_id(client, patient, "Suraksha")
-    r = client.post("/api/recommendations", headers=patient, json={
-        "policy_id": pid, "procedure": "knee_replacement", "admission": "2027-01-18", "age": 63, "area": "Kothrud",
-        "room_category": "twin", "budget": 100000}).json()
+    r = client.post(
+        "/api/recommendations",
+        headers=patient,
+        json={
+            "policy_id": pid,
+            "procedure": "knee_replacement",
+            "admission": "2027-01-18",
+            "age": 63,
+            "area": "Kothrud",
+            "room_category": "twin",
+            "budget": 100000,
+        },
+    ).json()
     res = r["results"]
     assert res and [x["rank"] for x in res] == list(range(1, len(res) + 1))
     for x in res:
         assert x["base"] + sum(x["contrib"].values()) == pytest.approx(x["score"], abs=1e-3)
-        assert x["cost"]["claim"] <= 150000 * 0.9 + 1          # sub-limit then 10% co-pay
+        assert x["cost"]["claim"] <= 150000 * 0.9 + 1  # sub-limit then 10% co-pay
     assert all(e["reason"].startswith("Does not offer") for e in r["excluded"] if not e.get("coverage_block"))
     e = client.get(f"/api/recommendations/{r['id']}/explain/{res[0]['id']}", headers=patient).json()
     assert e["validator"]["passed"] and "[C-31]" in e["explanation"]["text"]
-    assert client.post(f"/api/recommendations/{r['id']}/feedback", headers=patient,
-                       json={"hospital_id": res[0]["id"], "helpful": True}).status_code == 201
+    assert (
+        client.post(
+            f"/api/recommendations/{r['id']}/feedback",
+            headers=patient,
+            json={"hospital_id": res[0]["id"], "helpful": True},
+        ).status_code
+        == 201
+    )
 
 
 def test_waiting_period_blocks_all(client, patient):
     pid = policy_id(client, patient, "Arogya")
-    r = client.post("/api/recommendations", headers=patient, json={
-        "policy_id": pid, "procedure": "knee_replacement", "admission": "2027-01-18", "age": 63}).json()
+    r = client.post(
+        "/api/recommendations",
+        headers=patient,
+        json={"policy_id": pid, "procedure": "knee_replacement", "admission": "2027-01-18", "age": 63},
+    ).json()
     assert r["results"] == [] and r["summary"]["status"] == "not_covered"
 
 
 def test_excluded_procedure(client, patient):
     pid = policy_id(client, patient, "Suraksha")
-    r = client.post("/api/recommendations", headers=patient, json={
-        "policy_id": pid, "procedure": "cosmetic_surgery", "admission": "2027-01-18", "age": 35}).json()
+    r = client.post(
+        "/api/recommendations",
+        headers=patient,
+        json={"policy_id": pid, "procedure": "cosmetic_surgery", "admission": "2027-01-18", "age": 35},
+    ).json()
     assert r["results"] == [] and r["summary"]["clause"] == "C-40"
 
 
 def test_validator_rejects_uncited_numbers_and_codes():
-    item = {"cost": {"bill": 224000, "after_proration": 224000, "after_sub_limit": 150000, "after_deductible": 150000,
-                     "claim": 135000, "oop": 89000}, "room_rent": 4500, "room_limit": 5000, "sum_insured": 500000}
+    item = {
+        "cost": {
+            "bill": 224000,
+            "after_proration": 224000,
+            "after_sub_limit": 150000,
+            "after_deductible": 150000,
+            "claim": 135000,
+            "oop": 89000,
+        },
+        "room_rent": 4500,
+        "room_limit": 5000,
+        "sum_insured": 500000,
+    }
     nums = explain.allowed_numbers(item)
     assert explain.validate("You pay ₹89,000 [C-27].", {"C-27"}, nums)[0]
     assert not explain.validate("You pay ₹70,000 [C-27].", {"C-27"}, nums)[0]
@@ -131,6 +171,33 @@ def test_coverage_correction_and_audit(client, patient, admin):
     assert p["coverage"]["si_used"] == 100000 and p["confidence"]["si_used"] == 1.0
     log = client.get("/api/admin/audit", headers=admin).json()
     assert any(a["action"] == "recommend" for a in log) and any(a["action"] == "login" for a in log)
+
+
+def test_history_shows_results_as_first_shown(client, patient):
+    up = client.post(
+        "/api/policies",
+        headers=patient,
+        data={"name": "History check"},
+        files={"file": ("h.pdf", make_pdf(POLICY_A), "application/pdf")},
+    ).json()
+    body = {"policy_id": up["id"], "procedure": "knee_replacement", "admission": "2027-01-18", "age": 63}
+    first = client.post("/api/recommendations", headers=patient, json=body).json()
+    again = client.get(f"/api/recommendations/{first['id']}", headers=patient).json()
+    assert again["results"] == first["results"] and again["changed_since"] is False
+
+    # a coverage correction changes what a new run would say, but not the stored history
+    client.patch(f"/api/policies/{up['id']}/coverage", headers=patient, json={"sum_insured": 100000})
+    later = client.get(f"/api/recommendations/{first['id']}", headers=patient).json()
+    assert later["results"] == first["results"] and later["changed_since"] is True
+    hid = first["results"][0]["id"]
+    e = client.get(f"/api/recommendations/{first['id']}/explain/{hid}", headers=patient).json()
+    assert e["hospital"]["cost"] == first["results"][0]["cost"]
+
+
+def test_llm_status_is_admin_only(client, patient, admin):
+    assert client.get("/api/admin/llm", headers=patient).status_code == 403
+    r = client.get("/api/admin/llm", headers=admin).json()
+    assert r["enabled"] is False and set(r["steps"]) == {"extract", "explain"}
 
 
 def test_ranker_info(client, admin):

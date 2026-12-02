@@ -2,15 +2,16 @@ from fastapi import APIRouter, Depends, HTTPException
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
+from app.config import get_settings
 from app.db import get_db
 from app.engine.catalog import PROCEDURES, ROOM_CATEGORIES
 from app.models import AuditLog, Feedback, Hospital, Policy, Recommendation, User
 from app.schemas import HospitalIn, HospitalOut, RoleUpdate, UserOut
 from app.security import current_user, require_role
+from app.services import llm_status
 from app.services.ingest import ocr_available
 from app.services.ranker import FEATURES, ranker
 from app.services.recommend import AREAS
-from app.config import get_settings
 
 router = APIRouter(prefix="/api", tags=["admin"])
 staff = require_role("staff", "admin")
@@ -20,10 +21,16 @@ admin = require_role("admin")
 @router.get("/meta")
 def meta():
     s = get_settings()
-    return {"procedures": [{"id": k, **{x: v[x] for x in ("label", "specialty")}} for k, v in PROCEDURES.items()],
-            "rooms": [{"id": k, "label": v} for k, v in ROOM_CATEGORIES.items()],
-            "areas": sorted(AREAS), "llm": s.use_llm, "llm_model": s.llm_model if s.use_llm else None,
-            "ocr": ocr_available(), "ranker": ranker.kind, "dense_backend": s.dense_backend}
+    return {
+        "procedures": [{"id": k, **{x: v[x] for x in ("label", "specialty")}} for k, v in PROCEDURES.items()],
+        "rooms": [{"id": k, "label": v} for k, v in ROOM_CATEGORIES.items()],
+        "areas": sorted(AREAS),
+        "llm": s.use_llm,
+        "llm_model": s.llm_model if s.use_llm else None,
+        "ocr": ocr_available(),
+        "ranker": ranker.kind,
+        "dense_backend": s.dense_backend,
+    }
 
 
 @router.get("/hospitals", response_model=list[HospitalOut])
@@ -62,11 +69,20 @@ def stats(user: User = Depends(staff), db: Session = Depends(get_db)):
     by_proc: dict[str, int] = {}
     for r in db.scalars(select(Recommendation.request)).all():
         by_proc[r.get("procedure")] = by_proc.get(r.get("procedure"), 0) + 1
-    return {"users": c(User), "policies": c(Policy), "hospitals": c(Hospital), "recommendations": c(Recommendation),
-            "feedback": len(fb), "helpful_rate": round(sum(fb) / len(fb), 3) if fb else None,
-            "latency_ms_p95": p95, "latency_ms_avg": round(sum(lat) / len(lat), 1) if lat else None,
-            "by_procedure": by_proc,
-            "policies_by_method": dict(db.execute(select(Policy.extracted_by, func.count()).group_by(Policy.extracted_by)).all())}
+    return {
+        "users": c(User),
+        "policies": c(Policy),
+        "hospitals": c(Hospital),
+        "recommendations": c(Recommendation),
+        "feedback": len(fb),
+        "helpful_rate": round(sum(fb) / len(fb), 3) if fb else None,
+        "latency_ms_p95": p95,
+        "latency_ms_avg": round(sum(lat) / len(lat), 1) if lat else None,
+        "by_procedure": by_proc,
+        "policies_by_method": dict(
+            db.execute(select(Policy.extracted_by, func.count()).group_by(Policy.extracted_by)).all()
+        ),
+    }
 
 
 @router.get("/admin/users", response_model=list[UserOut])
@@ -89,8 +105,27 @@ def set_role(uid: int, body: RoleUpdate, user: User = Depends(admin), db: Sessio
 @router.get("/admin/audit")
 def audit(limit: int = 100, user: User = Depends(admin), db: Session = Depends(get_db)):
     rows = db.scalars(select(AuditLog).order_by(AuditLog.id.desc()).limit(min(limit, 500))).all()
-    return [{"id": a.id, "ts": a.ts, "user": a.user_email, "method": a.method, "path": a.path, "status": a.status,
-             "ms": a.duration_ms, "ip": a.ip, "action": a.action} for a in rows]
+    return [
+        {
+            "id": a.id,
+            "ts": a.ts,
+            "user": a.user_email,
+            "method": a.method,
+            "path": a.path,
+            "status": a.status,
+            "ms": a.duration_ms,
+            "ip": a.ip,
+            "action": a.action,
+        }
+        for a in rows
+    ]
+
+
+@router.get("/admin/llm")
+def llm_info(user: User = Depends(admin)):
+    """Claude usage per step: successes, validator rejections, failures and the last error."""
+    s = get_settings()
+    return {"enabled": s.use_llm, "model": s.llm_model, "steps": llm_status.snapshot()}
 
 
 @router.get("/admin/ranker")

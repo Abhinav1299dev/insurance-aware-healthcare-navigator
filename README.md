@@ -83,7 +83,10 @@ Interactive API docs: http://localhost:8000/docs
 docker compose up --build
 ```
 
-App at http://localhost:8000. Set `JWT_SECRET`, `POSTGRES_PASSWORD` and optionally `ANTHROPIC_API_KEY` in your shell or a `.env` file first.
+App at http://localhost:8000. Docker runs with `APP_ENV=production`, so it will not start until you set `JWT_SECRET`
+(32+ random characters), `POSTGRES_PASSWORD` and the three `SEED_*_PASSWORD` values (12+ characters) in your shell or
+a `.env` file next to `docker-compose.yml`. `ANTHROPIC_API_KEY` is optional. Generate a secret with
+`python -c "import secrets; print(secrets.token_urlsafe(48))"`.
 
 ## Claude integration
 
@@ -97,8 +100,20 @@ Without a key, the rule extractor and template explanations are used. Everything
 ## Tests
 
 ```bash
-cd backend && ../.venv/bin/python -m pytest -q
+cd backend
+../.venv/bin/ruff check . && ../.venv/bin/ruff format --check .
+../.venv/bin/python -m pytest -q
 ```
+
+GitHub Actions runs the same lint, format and test steps, builds the frontend and builds the Docker image on every push
+and pull request (`.github/workflows/ci.yml`).
+
+## Operations
+
+- **Claude status:** `GET /api/admin/llm` (admin) shows successful calls, validator rejections, failures and the last
+  error for extraction and explanations. Both steps fall back to rules/templates, so check this after setting a key.
+- **History:** saved recommendations always show the results as first shown; the page says so when a fresh run today
+  would differ.
 
 ## Demo walkthrough
 

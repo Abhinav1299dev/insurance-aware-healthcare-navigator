@@ -8,10 +8,18 @@ CLAUSES = {"initial": "C-19", "specific": "C-21", "ped": "C-22", "exclusion": "C
 
 
 def cov(**kw):
-    base = dict(sum_insured=500000, room_rent_pct=0.01, copay_pct=0.10, copay_min_age=60,
-                specific_waits={"knee_replacement": 24, "cataract": 24}, exclusions=["cosmetic_surgery"],
-                sub_limits={"knee_replacement": 150000}, network=["H1", "H2"], policy_start=date(2023, 3, 15),
-                clauses=CLAUSES)
+    base = dict(
+        sum_insured=500000,
+        room_rent_pct=0.01,
+        copay_pct=0.10,
+        copay_min_age=60,
+        specific_waits={"knee_replacement": 24, "cataract": 24},
+        exclusions=["cosmetic_surgery"],
+        sub_limits={"knee_replacement": 150000},
+        network=["H1", "H2"],
+        policy_start=date(2023, 3, 15),
+        clauses=CLAUSES,
+    )
     base.update(kw)
     return Coverage(**base)
 
@@ -103,8 +111,11 @@ def test_deductible_and_exhausted_sum_insured():
 # TC10: factor contributions add up to score minus base value
 def test_tc10_contributions_sum_to_score():
     r = Requirement("knee_replacement", date(2027, 1, 12), age=63, budget=100000)
-    hs = [hosp("H1", 210000, 0.4, 4500, 5, 4.2, True, 0.7), hosp("H2", 245000, 0.4, 6000, 5, 9.8, True, 0.8),
-          hosp("H9", 195000, 0.4, 4000, 5, 6.1, False, 0.9)]
+    hs = [
+        hosp("H1", 210000, 0.4, 4500, 5, 4.2, True, 0.7),
+        hosp("H2", 245000, 0.4, 6000, 5, 9.8, True, 0.8),
+        hosp("H9", 195000, 0.4, 4000, 5, 6.1, False, 0.9),
+    ]
     rows = rank(r, cov(), hs)
     assert [x["rank"] for x in rows] == [1, 2, 3]
     for x in rows:

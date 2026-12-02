@@ -2,6 +2,7 @@
 
 Demo passwords come from environment variables (see .env.example); the
 defaults are for local development only."""
+
 from __future__ import annotations
 
 import logging
@@ -25,15 +26,30 @@ DEMO_USERS = [
 ]
 
 
+def seed_password(env: str, default: str) -> str:
+    """Demo password from the environment. Outside development the public default is refused."""
+    pw = os.getenv(env)
+    if get_settings().is_development:
+        return pw or default
+    if not pw or pw == default or len(pw) < 12:
+        raise RuntimeError(
+            f"APP_ENV={get_settings().app_env}: set {env} (12+ characters, not the demo default) "
+            "before the first start, or the seeded account would use a public password."
+        )
+    return pw
+
+
 def seed_if_empty() -> None:
     with SessionLocal() as db:
         if db.scalar(select(func.count()).select_from(User)):
             return
         log.info("Seeding demo data")
+        passwords = {env: seed_password(env, default) for _, _, _, env, default, _ in DEMO_USERS}
         users = {}
-        for name, email, role, env, default, age in DEMO_USERS:
-            u = User(name=name, email=email, role=role, password_hash=hash_password(os.getenv(env, default)),
-                     age=age, city="Pune")
+        for name, email, role, env, _default, age in DEMO_USERS:
+            u = User(
+                name=name, email=email, role=role, password_hash=hash_password(passwords[env]), age=age, city="Pune"
+            )
             db.add(u)
             users[role] = u
         for h in hospitals():
