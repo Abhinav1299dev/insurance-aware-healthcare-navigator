@@ -238,17 +238,42 @@ def llm_extract(segs: list[Segment]) -> dict | None:
         return None
 
 
+_NUM = re.compile(r"(\d[\d,]*(?:\.\d+)?)\s*(lakhs?|lacs?|crores?)?", re.I)
+
+
+def _numbers_in(text: str) -> set[float]:
+    """Every number stated in the text, with lakh/crore units expanded."""
+    out: set[float] = set()
+    for num, unit in _NUM.findall(text):
+        v = float(num.replace(",", ""))
+        if unit:
+            v *= 10_000_000 if unit.lower().startswith("crore") else 100_000
+        out.add(v)
+    return out
+
+
 def _supported(value, code: str | None, segs: list[Segment]) -> bool:
-    """Cheap grounding check: a numeric value must appear in the cited clause."""
+    """Grounding check: a numeric value must be stated in the cited clause.
+
+    Numbers are compared as whole numbers, never as substrings. Accepted forms:
+    the value itself, a fraction written as a percentage (0.1 -> 10%), and
+    months written as years (36 -> 3 years). Dict values (waiting periods,
+    sub-limits) must each be supported."""
     if code is None:
         return False
     seg = next((x for x in segs if x.code == code), None)
     if seg is None:
         return False
+    if isinstance(value, dict):
+        return all(_supported(v, code, segs) for v in value.values())
     if isinstance(value, (int, float)) and not isinstance(value, bool):
-        t = seg.text.replace(",", "")
-        cands = {str(int(value)), str(round(value * 100)) if value < 1 else "", f"{value:g}"}
-        return any(c and c in t for c in cands) or str(int(value / 100000)) in t
+        nums = _numbers_in(seg.text)
+        cands = {float(value)}
+        if 0 < value < 1:
+            cands.add(round(value * 100, 6))
+        if value % 12 == 0 and re.search(r"\byears?\b", seg.text, re.I):
+            cands.add(value / 12)
+        return any(abs(c - n) < 1e-6 for c in cands for n in nums)
     return True
 
 
