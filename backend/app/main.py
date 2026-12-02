@@ -79,6 +79,19 @@ def health():
     return {"status": "ok", "ranker": ranker.kind, "llm": settings.use_llm}
 
 
+def spa_file(dist: Path, full_path: str) -> Path:
+    """File to serve for a frontend URL: a file inside `dist`, else index.html.
+
+    The path is resolved before the check so that `..` segments (including
+    URL-encoded `%2F..%2F`) cannot reach files outside the build directory."""
+    root = dist.resolve()
+    if full_path:
+        f = (root / full_path).resolve()
+        if f.is_relative_to(root) and f.is_file():
+            return f
+    return root / "index.html"
+
+
 # Serve the built React app when present (single-container deployment)
 DIST = Path(__file__).resolve().parents[2] / "frontend" / "dist"
 if DIST.exists():
@@ -86,5 +99,4 @@ if DIST.exists():
 
     @app.get("/{full_path:path}", include_in_schema=False)
     def spa(full_path: str):
-        f = DIST / full_path
-        return FileResponse(f if full_path and f.is_file() else DIST / "index.html")
+        return FileResponse(spa_file(DIST, full_path))
