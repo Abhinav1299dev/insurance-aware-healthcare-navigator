@@ -1,5 +1,5 @@
 import { createContext, useCallback, useContext, useEffect, useState } from 'react'
-import { api, getToken, setToken } from './api'
+import { api } from './api'
 
 const Ctx = createContext(null)
 
@@ -16,19 +16,22 @@ export function AppProvider({ children }) {
 
   useEffect(() => {
     api('/api/meta').then(setMeta).catch(() => {})
-    if (!getToken()) { setReady(true); return }
-    api('/api/auth/me').then(setUser).catch(() => setToken(null)).finally(() => setReady(true))
+    // The session cookie is httpOnly, so ask the server who is signed in.
+    api('/api/auth/me').then(setUser).catch(() => setUser(null)).finally(() => setReady(true))
   }, [])
 
   const login = async (email, password) => {
     const r = await api('/api/auth/login', { method: 'POST', body: { email, password } })
-    setToken(r.access_token); setUser(r.user)
+    setUser(r.user)
   }
   const register = async (body) => {
     const r = await api('/api/auth/register', { method: 'POST', body })
-    setToken(r.access_token); setUser(r.user)
+    setUser(r.user)
   }
-  const logout = () => { setToken(null); setUser(null) }
+  const logout = () => {
+    setUser(null)
+    api('/api/auth/logout', { method: 'POST' }).catch(() => {})
+  }
 
   return (
     <Ctx.Provider value={{ user, meta, ready, login, register, logout, notify }}>

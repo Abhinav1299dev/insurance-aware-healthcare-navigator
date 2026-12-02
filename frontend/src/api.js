@@ -1,23 +1,22 @@
 const BASE = import.meta.env.VITE_API_URL || ''
 
-export function getToken() {
-  try { return localStorage.getItem('nav_token') } catch { return null }
-}
-export function setToken(t) {
-  try { t ? localStorage.setItem('nav_token', t) : localStorage.removeItem('nav_token') } catch { /* ignore */ }
-}
+// The session lives in an httpOnly cookie set by the server, so no token is ever
+// stored where page scripts could read it. Every request sends the CSRF header
+// the backend requires for cookie-authenticated writes.
+const CSRF_HEADER = { 'X-Requested-With': 'navigator' }
+
+// Requests whose 401 means "not signed in", not "session expired".
+const NO_REDIRECT = ['/api/auth/login', '/api/auth/me']
 
 export async function api(path, { method = 'GET', body, form, raw } = {}) {
-  const headers = {}
-  const token = getToken()
-  if (token) headers.Authorization = `Bearer ${token}`
+  const headers = { ...CSRF_HEADER }
   let payload
   if (form) payload = form
   else if (body !== undefined) { headers['Content-Type'] = 'application/json'; payload = JSON.stringify(body) }
-  const res = await fetch(BASE + path, { method, headers, body: payload })
-  if (res.status === 401 && path !== '/api/auth/login') {
-    setToken(null)
-    if (!location.pathname.startsWith('/login')) location.assign('/login')
+  const res = await fetch(BASE + path, { method, headers, body: payload, credentials: 'include' })
+  if (res.status === 401 && !NO_REDIRECT.includes(path)) {
+    const here = location.pathname
+    if (!here.startsWith('/login') && !here.startsWith('/register')) location.assign('/login')
   }
   if (raw) return res
   if (res.status === 204) return null

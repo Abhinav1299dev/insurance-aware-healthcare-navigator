@@ -19,7 +19,7 @@ from app.db import SessionLocal, init_db
 from app.models import AuditLog
 from app.observability import REQUEST_ID_HEADER, configure_logging, request_id_var, resolve_request_id
 from app.routers import admin, auth, policies, recommendations
-from app.security import decode_token
+from app.security import decode_token, request_token
 from app.services.ranker import ranker
 
 settings = get_settings()
@@ -67,10 +67,10 @@ async def audit(request: Request, call_next):
     path = request.url.path
     if path.startswith("/api") and path != "/api/meta" and not path.startswith(("/api/health", "/api/admin/audit")):
         uid = email = None
-        auth_h = request.headers.get("authorization", "")
-        if auth_h.lower().startswith("bearer "):
+        token, _ = request_token(request)
+        if token:
             try:
-                d = decode_token(auth_h[7:])
+                d = decode_token(token)
                 uid, email = int(d["sub"]), d.get("email")
             except jwt.PyJWTError:
                 pass
