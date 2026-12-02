@@ -1,11 +1,12 @@
 from fastapi import APIRouter, Depends, File, Form, HTTPException, UploadFile
 from fastapi.responses import FileResponse
+from sqlalchemy import delete as sa_delete
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from app.config import get_settings
 from app.db import get_db
-from app.models import Policy, User
+from app.models import Feedback, Policy, Recommendation, User
 from app.schemas import CoverageUpdate, PolicyDetail, PolicyOut
 from app.security import current_user
 from app.services import policies as svc
@@ -99,9 +100,14 @@ def reprocess(pid: int, user: User = Depends(current_user), db: Session = Depend
 @router.delete("/{pid}", status_code=204)
 def delete(pid: int, user: User = Depends(current_user), db: Session = Depends(get_db)):
     p = _own(db, pid, user)
-    (get_settings().upload_dir / f"policy_{p.id}.pdf").unlink(missing_ok=True)
+    # Remove dependent rows explicitly as well as via ON DELETE CASCADE: databases created
+    # before the migrations were added have foreign keys without the cascade.
+    rec_ids = select(Recommendation.id).where(Recommendation.policy_id == p.id)
+    db.execute(sa_delete(Feedback).where(Feedback.recommendation_id.in_(rec_ids)))
+    db.execute(sa_delete(Recommendation).where(Recommendation.policy_id == p.id))
     db.delete(p)
     db.commit()
+    (get_settings().upload_dir / f"policy_{p.id}.pdf").unlink(missing_ok=True)
 
 
 @router.get("/{pid}/search")

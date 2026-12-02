@@ -220,3 +220,19 @@ def test_login_is_throttled_after_repeated_failures(client):
     assert (
         client.post("/api/auth/login", json={"email": body["email"], "password": body["password"]}).status_code == 200
     )
+
+
+def test_deleting_a_policy_removes_its_recommendations(client, patient):
+    up = client.post(
+        "/api/policies", headers=patient, files={"file": ("d.pdf", make_pdf(POLICY_A), "application/pdf")}
+    ).json()
+    rec = client.post(
+        "/api/recommendations",
+        headers=patient,
+        json={"policy_id": up["id"], "procedure": "knee_replacement", "admission": "2027-01-18", "age": 63},
+    ).json()
+    hid = rec["results"][0]["id"]
+    fb = {"hospital_id": hid, "helpful": True}
+    assert client.post(f"/api/recommendations/{rec['id']}/feedback", headers=patient, json=fb).status_code == 201
+    assert client.delete(f"/api/policies/{up['id']}", headers=patient).status_code == 204
+    assert client.get(f"/api/recommendations/{rec['id']}", headers=patient).status_code == 404

@@ -169,3 +169,54 @@ def test_limiter_success_clears_account_and_ip_cap_stops_spraying():
     for i in range(3):  # 6 failures in total from this IP
         lim.fail("1.1.1.1", f"user{i}@x")
     assert lim.retry_after("1.1.1.1", "fresh@x") is not None
+
+
+# ------------------------------------------------------------ migrations
+def _migration_cfg(url):
+    from alembic.config import Config
+
+    from app.db import BACKEND_DIR
+
+    cfg = Config(str(BACKEND_DIR / "alembic.ini"))
+    cfg.set_main_option("script_location", str(BACKEND_DIR / "migrations"))
+    cfg.set_main_option("sqlalchemy.url", url)
+    cfg.attributes["skip_logging"] = True
+    return cfg
+
+
+def test_migrations_upgrade_downgrade_and_match_models(tmp_path):
+    from alembic import command
+    from alembic.autogenerate import compare_metadata
+    from alembic.migration import MigrationContext
+    from sqlalchemy import create_engine, inspect
+
+    from app.db import Base
+
+    url = f"sqlite:///{(tmp_path / 'm.db').as_posix()}"
+    cfg = _migration_cfg(url)
+    command.upgrade(cfg, "head")
+    eng = create_engine(url)
+    with eng.connect() as conn:
+        diff = compare_metadata(MigrationContext.configure(conn, opts={"render_as_batch": True}), Base.metadata)
+    assert diff == [], f"models and migrations differ: {diff}"
+    command.downgrade(cfg, "base")
+    assert set(inspect(eng).get_table_names()) <= {"alembic_version"}
+    eng.dispose()
+
+
+def test_legacy_create_all_database_is_stamped_and_upgraded(tmp_path):
+    from alembic import command
+    from alembic.migration import MigrationContext
+    from sqlalchemy import create_engine
+
+    from app.db import BASELINE_REVISION, Base
+
+    url = f"sqlite:///{(tmp_path / 'legacy.db').as_posix()}"
+    eng = create_engine(url)
+    Base.metadata.create_all(eng)  # how the app built databases before migrations
+    cfg = _migration_cfg(url)
+    command.stamp(cfg, BASELINE_REVISION)
+    command.upgrade(cfg, "head")
+    with eng.connect() as conn:
+        assert MigrationContext.configure(conn).get_current_revision() == "0002"
+    eng.dispose()
