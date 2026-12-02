@@ -80,3 +80,20 @@ def test_json_log_line_carries_request_id():
     assert out["request_id"] == "rid-1"
     assert out["message"] == "GET /api/x"
     assert out["status"] == 200 and out["level"] == "INFO"
+
+
+def test_security_headers_on_api_responses(client):
+    h = client.get("/api/health").headers
+    assert h["X-Content-Type-Options"] == "nosniff"
+    assert h["X-Frame-Options"] == "DENY"
+    assert h["Referrer-Policy"] == "strict-origin-when-cross-origin"
+    csp = h["Content-Security-Policy"]
+    assert "script-src 'self'" in csp and "frame-ancestors 'none'" in csp
+    assert "unsafe-eval" not in csp
+
+
+def test_api_docs_keep_working_without_csp(client):
+    r = client.get("/docs")
+    assert r.status_code == 200
+    assert "Content-Security-Policy" not in r.headers
+    assert r.headers["X-Content-Type-Options"] == "nosniff"

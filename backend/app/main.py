@@ -98,6 +98,39 @@ async def audit(request: Request, call_next):
     return response
 
 
+# Content Security Policy for the React app: only our own scripts; styles, fonts and
+# map tiles from the two providers the UI uses. The API docs (/docs, /redoc) load
+# Swagger from a CDN with inline scripts, so they are left without a CSP.
+CSP = "; ".join(
+    [
+        "default-src 'self'",
+        "script-src 'self'",
+        "style-src 'self' 'unsafe-inline' https://fonts.googleapis.com",
+        "font-src 'self' https://fonts.gstatic.com",
+        "img-src 'self' data: https://*.tile.openstreetmap.org",
+        "connect-src 'self'",
+        "object-src 'none'",
+        "frame-ancestors 'none'",
+        "base-uri 'self'",
+        "form-action 'self'",
+    ]
+)
+SECURITY_HEADERS = {
+    "X-Content-Type-Options": "nosniff",
+    "X-Frame-Options": "DENY",
+    "Referrer-Policy": "strict-origin-when-cross-origin",
+    "Permissions-Policy": "camera=(), microphone=(), geolocation=()",
+    "Cross-Origin-Opener-Policy": "same-origin",
+}
+
+
+def apply_security_headers(path: str, headers) -> None:
+    for k, v in SECURITY_HEADERS.items():
+        headers.setdefault(k, v)
+    if not path.startswith(("/docs", "/redoc", "/openapi.json")):
+        headers.setdefault("Content-Security-Policy", CSP)
+
+
 # Registered last, so it runs first: every other middleware and handler sees the request ID.
 @app.middleware("http")
 async def request_context(request: Request, call_next):
@@ -111,6 +144,7 @@ async def request_context(request: Request, call_next):
         response = JSONResponse({"detail": "Internal server error", "request_id": rid}, status_code=500)
     duration = int((time.perf_counter() - t0) * 1000)
     response.headers[REQUEST_ID_HEADER] = rid
+    apply_security_headers(request.url.path, response.headers)
     if request.url.path.startswith("/api"):
         access_log.info(
             "%s %s %s %dms",
