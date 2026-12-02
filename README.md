@@ -97,6 +97,15 @@ App at http://localhost:8000. Docker runs with `APP_ENV=production`, so it will 
 a `.env` file next to `docker-compose.yml`. `ANTHROPIC_API_KEY` is optional. Generate a secret with
 `python -c "import secrets; print(secrets.token_urlsafe(48))"`.
 
+### Live deployment (Render, free plan)
+
+`render.yaml` describes the service. In the Render dashboard: **New → Blueprint**, connect this repository, enter
+the three `SEED_*_PASSWORD` values (12+ characters each; they are the passwords for the demo accounts) and,
+optionally, `ANTHROPIC_API_KEY`, then **Apply**. Render builds the Dockerfile and redeploys on every push to `main`.
+
+On the free plan the service sleeps after 15 minutes idle (the first visit then takes about a minute), and the
+database resets to the seeded demo data on each restart. Open the link a couple of minutes before presenting.
+
 ## Claude integration
 
 Set `ANTHROPIC_API_KEY` to turn on two optional steps (model `claude-opus-5-5`, set with `LLM_MODEL`):

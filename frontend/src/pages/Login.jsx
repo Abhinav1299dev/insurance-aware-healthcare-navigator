@@ -10,7 +10,7 @@ const DEMO = [
 ]
 
 export default function Login({ register }) {
-  const { user, login, register: doRegister } = useApp()
+  const { user, meta, login, register: doRegister } = useApp()
   const nav = useNavigate()
   const [f, setF] = useState({ name: '', email: '', password: '', age: '' })
   const [err, setErr] = useState('')
@@ -60,7 +60,7 @@ export default function Login({ register }) {
           <div className="muted small" style={{ textAlign: 'center' }}>
             {register ? <>Already have an account? <Link to="/login">Sign in</Link></> : <>New here? <Link to="/register">Create an account</Link></>}
           </div>
-          {!register && (
+          {!register && meta?.demo_accounts && (
             <div className="demo">
               <div style={{ fontWeight: 600, marginBottom: 6 }}>Demo accounts (local seed data)</div>
               {DEMO.map(([r, e, p]) => (

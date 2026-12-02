@@ -3,7 +3,7 @@ import { MemoryRouter, Route, Routes } from 'react-router-dom'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import Login from './Login'
 
-const app = { user: null, login: vi.fn(), register: vi.fn() }
+const app = { user: null, meta: null, login: vi.fn(), register: vi.fn() }
 vi.mock('../context', () => ({ useApp: () => app }))
 
 function renderLogin(props = {}) {
@@ -20,6 +20,7 @@ function renderLogin(props = {}) {
 describe('<Login>', () => {
   beforeEach(() => {
     app.user = null
+    app.meta = { demo_accounts: true }
     app.login = vi.fn()
     app.register = vi.fn()
   })
@@ -48,6 +49,12 @@ describe('<Login>', () => {
     renderLogin()
     fireEvent.click(screen.getByRole('button', { name: 'Use patient' }))
     expect(screen.getByLabelText('Email')).toHaveValue('patient@navigator.local')
+  })
+
+  it('hides demo accounts when the server says they are disabled', () => {
+    app.meta = { demo_accounts: false }
+    renderLogin()
+    expect(screen.queryByRole('button', { name: 'Use patient' })).toBeNull()
   })
 
   it('registers with age as a number', async () => {

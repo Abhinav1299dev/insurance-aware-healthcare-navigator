@@ -30,6 +30,8 @@ def meta():
         "ocr": ocr_available(),
         "ranker": ranker.kind,
         "dense_backend": s.dense_backend,
+        # The built-in demo passwords only work in development; elsewhere the login page hides them.
+        "demo_accounts": s.is_development,
     }
 
 

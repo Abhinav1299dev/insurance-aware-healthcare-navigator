@@ -239,3 +239,11 @@ def test_deleting_a_policy_removes_its_recommendations(client, patient):
     r = client.delete(f"/api/policies/{up['id']}", headers=patient)
     assert r.status_code == 204
     assert client.get(f"/api/recommendations/{rec['id']}", headers=patient).status_code == 404
+
+
+def test_meta_offers_demo_accounts_only_in_development(client, monkeypatch):
+    from app.config import get_settings
+
+    assert client.get("/api/meta").json()["demo_accounts"] is True
+    monkeypatch.setattr(get_settings(), "app_env", "production")
+    assert client.get("/api/meta").json()["demo_accounts"] is False
