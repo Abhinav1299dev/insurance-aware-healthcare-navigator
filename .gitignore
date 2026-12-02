@@ -8,3 +8,4 @@ backend/navigator.db
 backend/uploads/
 backend/models/
 backend/.env
+backend/evaluation/results/

@@ -1,0 +1,37 @@
+{
+  "id": "arogya_sample",
+  "description": "Fictional sample policy shipped with the app (app.sample_data.POLICY_B). Annotated by hand from the policy text.",
+  "source": {"sample": "POLICY_B"},
+  "insurer": "Arogya Shield Health Insurance Ltd.",
+  "coverage": {
+    "insurer": "Arogya Shield Health Insurance Ltd.",
+    "plan_name": "Arogya Shield Silver",
+    "policy_start": "2026-06-10",
+    "sum_insured": 300000,
+    "room_rent_cap": 3000,
+    "deductible": 10000,
+    "copay_pct": 0.2,
+    "initial_wait_days": 30,
+    "ped_wait_months": 24,
+    "specific_waits": {"cataract": 24, "hernia_repair": 24, "knee_replacement": 24, "hip_replacement": 24},
+    "sub_limits": {"cataract": 30000},
+    "exclusions": ["cosmetic_surgery", "bariatric_surgery"]
+  },
+  "rule_clauses": {
+    "initial_waiting_period": "S-6", "specific_waiting_period": "S-7", "ped_waiting_period": "S-8",
+    "permanent_exclusion": "S-11", "network_cashless": "S-10", "sum_insured_available": "S-2",
+    "room_rent": "S-3", "copay": "S-5", "sub_limit": "S-9", "deductible": "S-4"
+  },
+  "queries": [
+    {"q": "waiting period for cataract", "relevant": ["S-7"]},
+    {"q": "room rent limit per day", "relevant": ["S-3"]},
+    {"q": "how much of every claim do I pay myself", "relevant": ["S-5", "S-4"]},
+    {"q": "is weight loss surgery covered", "relevant": ["S-11"]},
+    {"q": "cashless hospitals", "relevant": ["S-10"]},
+    {"q": "pre-existing disease waiting", "relevant": ["S-8"]},
+    {"q": "maximum payable for cataract", "relevant": ["S-9"]},
+    {"q": "what is the sum insured", "relevant": ["S-2"]},
+    {"q": "first month of the policy illness", "relevant": ["S-6"]},
+    {"q": "amount deducted from each claim before the insurer pays", "relevant": ["S-4"]}
+  ]
+}
