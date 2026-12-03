@@ -4,6 +4,8 @@ import { ArrowRight, FileText, History as HistoryIcon, IndianRupee, Search, Shie
 import { api, fmtDate, inr, pct } from '../api'
 import { useApp } from '../context'
 import { Empty, Loading, Stat } from '../components/ui'
+import Guide from '../components/Guide'
+import CoverTimeline from '../components/CoverTimeline'
 
 export default function Dashboard() {
   const { user } = useApp()
@@ -20,6 +22,7 @@ export default function Dashboard() {
   const cov = main?.coverage || {}
   return (
     <div className="stack gap16">
+      <Guide page="dashboard" />
       <div className="page-head">
         <div><h1>Good to see you, {user.name.split(' ')[0]}</h1><p>Plan a treatment with your insurance cover in view.</p></div>
         <button className="btn lg" onClick={() => nav('/find')}><Search size={17} />Find a hospital</button>
@@ -71,6 +74,13 @@ export default function Dashboard() {
           )}
         </div>
       </div>
+      {main && (
+        <div className="card">
+          <div className="card-head"><div><h2>When is each treatment covered?</h2><div className="muted small">Waiting periods and exclusions in {main.name}, counted from today.</div></div>
+            <Link to={`/policies/${main.id}`} className="small">Policy details</Link></div>
+          <div className="card-body"><CoverTimeline policyId={main.id} compact /></div>
+        </div>
+      )}
     </div>
   )
 }
