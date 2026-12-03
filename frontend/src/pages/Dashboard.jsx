@@ -6,9 +6,21 @@ import { useApp } from '../context'
 import { Empty, Loading, Stat } from '../components/ui'
 import Guide from '../components/Guide'
 import CoverTimeline from '../components/CoverTimeline'
+import { RoleCard } from '../components/roles'
+import { AdminHome, DeskHome, InsurerHome } from './Homes'
+import { ClaimTable, useClaims } from './Claims'
 
 export default function Dashboard() {
   const { user } = useApp()
+  if (user.role === 'staff') return <DeskHome />
+  if (user.role === 'insurer') return <InsurerHome />
+  if (user.role === 'admin') return <AdminHome />
+  return <PatientHome />
+}
+
+function PatientHome() {
+  const { user } = useApp()
+  const claims = useClaims()
   const nav = useNavigate()
   const [policies, setPolicies] = useState(null)
   const [history, setHistory] = useState([])
@@ -73,6 +85,13 @@ export default function Dashboard() {
             </Empty>
           )}
         </div>
+      </div>
+      <div className="split">
+        <div className="card">
+          <div className="card-head"><h2>My cashless claims</h2><Link to="/claims" className="small">View all</Link></div>
+          {claims ? <ClaimTable rows={claims.slice(0, 5)} role="patient" empty="Start a cashless claim from a hospital’s admission plan, then track it here." /> : null}
+        </div>
+        <RoleCard role="patient" />
       </div>
       {main && (
         <div className="card">

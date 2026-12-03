@@ -45,16 +45,18 @@ describe('<Login>', () => {
     expect(screen.queryByText('Home page')).toBeNull()
   })
 
-  it('fills a demo account', () => {
+  it('signs in as a demo role in one click', async () => {
+    app.login.mockResolvedValue()
     renderLogin()
-    fireEvent.click(screen.getByRole('button', { name: 'Use patient' }))
-    expect(screen.getByLabelText('Email')).toHaveValue('patient@navigator.local')
+    fireEvent.click(screen.getByRole('button', { name: 'Sign in as Claims officer' }))
+    await waitFor(() => expect(screen.getByText('Home page')).toBeInTheDocument())
+    expect(app.login).toHaveBeenCalledWith('claims@navigator.local', 'Insurer@12345')
   })
 
   it('hides demo accounts when the server says they are disabled', () => {
     app.meta = { demo_accounts: false }
     renderLogin()
-    expect(screen.queryByRole('button', { name: 'Use patient' })).toBeNull()
+    expect(screen.queryByRole('button', { name: 'Sign in as Patient' })).toBeNull()
   })
 
   it('registers with age as a number', async () => {

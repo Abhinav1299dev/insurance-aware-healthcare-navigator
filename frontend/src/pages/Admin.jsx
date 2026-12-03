@@ -83,7 +83,7 @@ export default function Admin() {
           <thead><tr><th>Name</th><th>Email</th><th>Role</th><th>Status</th><th>Joined</th></tr></thead>
           <tbody>{users.map(u => (
             <tr key={u.id}><td style={{ fontWeight: 600 }}>{u.name}</td><td className="muted">{u.email}</td>
-              <td><select className="input" style={{ height: 32, width: 120 }} value={u.role} disabled={u.id === user.id} onChange={e => setRole(u, e.target.value, u.active)}>{['patient', 'staff', 'admin'].map(r => <option key={r}>{r}</option>)}</select></td>
+              <td><select className="input" style={{ height: 32, width: 120 }} value={u.role} disabled={u.id === user.id} onChange={e => setRole(u, e.target.value, u.active)}>{['patient', 'staff', 'insurer', 'admin'].map(r => <option key={r}>{r}</option>)}</select></td>
               <td><label className="check"><input type="checkbox" checked={u.active} disabled={u.id === user.id} onChange={e => setRole(u, u.role, e.target.checked)} />{u.active ? 'Active' : 'Disabled'}</label></td>
               <td className="muted">{fmtTime(u.created_at)}</td></tr>))}</tbody></table></div>) : <Loading />)}
 

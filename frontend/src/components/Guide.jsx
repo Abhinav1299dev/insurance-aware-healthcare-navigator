@@ -87,12 +87,59 @@ export const NOTES = {
       'If the policy, hospital data or model changes, the old result is flagged as changed.',
     ],
   },
+  claims: {
+    title: 'Claims list',
+    module: 'Claims workflow',
+    points: [
+      'Each role sees only its claims: patients their own, a hospital desk its hospital, an insurer its company.',
+      '"Needs action" shows what is waiting for this user; the insurer queue is sorted oldest first.',
+      'The clock column counts the IRDAI turnaround live.',
+    ],
+  },
+  claim: {
+    title: 'One cashless claim',
+    module: 'Claims workflow',
+    points: [
+      'Five stages: intimated, pre-auth sent, approved, final bill, settled. A query sends it back to the hospital.',
+      'Who may act at each stage is a tested state machine; the buttons shown depend on the role.',
+      'The claims assistant re-runs the same rules engine and recommends an amount; the officer decides.',
+      'Amounts above the policy’s payable limit are refused by the server, not just hidden in the UI.',
+      'IRDAI (May 2024): cashless decision within 1 hour, discharge approval within 3 hours, timed live.',
+    ],
+  },
+  desk: {
+    title: 'Hospital insurance desk',
+    module: 'Role: hospital staff',
+    points: [
+      'This is the TPA desk inside a hospital: it receives cashless intimations from patients.',
+      'It confirms documents, sends the pre-authorisation, answers queries and submits the final bill.',
+      'It only sees claims for its own hospital.',
+    ],
+  },
+  insurer: {
+    title: 'Insurer claims operations',
+    module: 'Role: insurer',
+    points: [
+      'The claims officer decides pre-authorisations and final bills for their insurer.',
+      'KPIs: average decision time and the share decided within the IRDAI limits.',
+      'Decisions are explainable: each one shows the rules, clauses and the computed payable amount.',
+    ],
+  },
+  adminhome: {
+    title: 'Platform overview',
+    module: 'M6 Platform',
+    points: [
+      'The administrator sees usage, model quality and every claim across hospitals and insurers.',
+      'The admin console has the ranking model, users and roles, and the audit log.',
+    ],
+  },
   admin: {
     title: 'Admin console',
     module: 'M6 Platform',
     points: [
       'Ranker: LightGBM LambdaRank, 6 features, nDCG@3 0.95 on synthetic labels (stated honestly).',
       'Patient feedback is stored and used when the admin retrains the model.',
+      'Four roles with server-side access control: patient, hospital desk, insurer, admin.',
       'Every API call is in the audit log with user, path, status and time taken.',
     ],
   },

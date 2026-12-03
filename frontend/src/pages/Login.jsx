@@ -1,12 +1,14 @@
 import { useState } from 'react'
 import { Link, Navigate, useNavigate } from 'react-router-dom'
-import { BadgeIndianRupee, FileSearch, ListChecks, Stethoscope } from 'lucide-react'
+import { BadgeIndianRupee, Building2, FileSearch, ListChecks, ShieldCheck, Stethoscope, UserRound, Wrench } from 'lucide-react'
 import { useApp } from '../context'
 
+// Demo accounts, one per role, each with what that role does (local development only).
 const DEMO = [
-  ['Patient', 'patient@navigator.local', 'Patient@12345'],
-  ['Hospital staff', 'staff@navigator.local', 'Staff@12345'],
-  ['Admin', 'admin@navigator.local', 'Admin@12345'],
+  ['Patient', 'patient@navigator.local', 'Patient@12345', UserRound, 'Finds hospitals, starts and tracks claims'],
+  ['Hospital desk', 'staff@navigator.local', 'Staff@12345', Building2, 'Sends pre-authorisations at Riverside'],
+  ['Claims officer', 'claims@navigator.local', 'Insurer@12345', ShieldCheck, 'Decides claims for Suraksha Insurance'],
+  ['Admin', 'admin@navigator.local', 'Admin@12345', Wrench, 'Runs the platform, model and audit log'],
 ]
 
 export default function Login({ register }) {
@@ -26,6 +28,10 @@ export default function Login({ register }) {
     } catch (ex) { setErr(ex.message) } finally { setBusy(false) }
   }
   const set = (k) => (e) => setF({ ...f, [k]: e.target.value })
+  const demo = async (email, password) => {
+    setErr(''); setBusy(true)
+    try { await login(email, password); nav('/') } catch (ex) { setErr(ex.message) } finally { setBusy(false) }
+  }
 
   return (
     <div className="auth">
@@ -63,11 +69,14 @@ export default function Login({ register }) {
           </div>
           {!register && meta?.demo_accounts && (
             <div className="demo">
-              <div style={{ fontWeight: 600, marginBottom: 6 }}>Demo accounts (local seed data)</div>
-              {DEMO.map(([r, e, p]) => (
-                <div key={e} className="row between"><span className="muted">{r}</span>
-                  <button type="button" onClick={() => setF({ ...f, email: e, password: p })}>Use {e.split('@')[0]}</button></div>
-              ))}
+              <div style={{ fontWeight: 600, marginBottom: 8 }}>Try it as any role (demo accounts, one click)</div>
+              <div className="demo-grid">
+                {DEMO.map(([r, e, p, Icon, what]) => (
+                  <button key={e} type="button" className="demo-tile" disabled={busy} aria-label={`Sign in as ${r}`} onClick={() => demo(e, p)}>
+                    <Icon size={17} /><b>{r}</b><span>{what}</span>
+                  </button>
+                ))}
+              </div>
             </div>
           )}
         </form>
