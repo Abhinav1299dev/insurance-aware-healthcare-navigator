@@ -12,6 +12,7 @@ import numpy as np
 
 from app.engine import decision as D
 from app.engine.catalog import PROCEDURES, ROOM_CATEGORIES, label
+from app.engine.planner import room_options
 from app.models import Hospital, Policy
 from app.services import explain, retrieval
 from app.services.ranker import FEATURES, ranker
@@ -193,6 +194,7 @@ def recommend(p: Policy, hospitals: list[Hospital], req: dict) -> dict:
                     for x in row["res"]
                 ],
                 "within_budget": est.oop <= r.budget,
+                "room_options": room_options(r, cov, row["eh"], h.rooms or {}),
             }
             item["explanation"] = explain.template(item, label(proc), cm)
             results.append(item)

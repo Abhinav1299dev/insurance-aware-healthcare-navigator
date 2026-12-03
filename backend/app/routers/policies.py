@@ -1,3 +1,5 @@
+from datetime import date
+
 from fastapi import APIRouter, Depends, File, Form, HTTPException, UploadFile
 from fastapi.responses import FileResponse
 from sqlalchemy import delete as sa_delete
@@ -6,11 +8,13 @@ from sqlalchemy.orm import Session
 
 from app.config import get_settings
 from app.db import get_db
+from app.engine.planner import cover_timeline
 from app.models import Feedback, Policy, Recommendation, User
 from app.schemas import CoverageUpdate, PolicyDetail, PolicyOut
 from app.security import current_user
 from app.services import policies as svc
 from app.services import retrieval
+from app.services.recommend import coverage_from_policy
 
 router = APIRouter(prefix="/api/policies", tags=["policies"])
 MAX_BYTES = 20 * 1024 * 1024
@@ -116,3 +120,12 @@ def search(pid: int, q: str, k: int = 4, user: User = Depends(current_user), db:
     p = _own(db, pid, user)
     idx = retrieval.index_for(p)
     return {"query": q, "backend": f"bm25+{idx.dense_name}, rrf k=60", "results": idx.search(q, max(1, min(k, 10)))}
+
+
+@router.get("/{pid}/timeline")
+def timeline(pid: int, user: User = Depends(current_user), db: Session = Depends(get_db)):
+    """When each treatment becomes claimable under this policy (waiting periods and exclusions)."""
+    p = _own(db, pid, user)
+    if p.status != "processed":
+        raise HTTPException(409, "Policy has not been processed")
+    return cover_timeline(coverage_from_policy(p, []), date.today())
