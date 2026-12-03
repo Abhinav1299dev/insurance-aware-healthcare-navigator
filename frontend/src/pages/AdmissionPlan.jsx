@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react'
-import { Link, useParams } from 'react-router-dom'
-import { ArrowLeft, ClipboardCheck, Lightbulb, Phone, Printer } from 'lucide-react'
+import { Link, useNavigate, useParams } from 'react-router-dom'
+import { ArrowLeft, ClipboardCheck, FileCheck2, Lightbulb, Phone, Printer } from 'lucide-react'
 import { api, fmtDate, inr, pct } from '../api'
 import { useApp } from '../context'
 import { Empty, Loading, Verdict } from '../components/ui'
@@ -41,7 +41,9 @@ function steps(h, req) {
 
 export default function AdmissionPlan() {
   const { id, hid } = useParams()
-  const { user } = useApp()
+  const { user, notify } = useApp()
+  const nav = useNavigate()
+  const [starting, setStarting] = useState(false)
   const [r, setR] = useState(null)
   const [d, setD] = useState(null)
   const [err, setErr] = useState('')
@@ -50,6 +52,14 @@ export default function AdmissionPlan() {
     Promise.all([api(`/api/recommendations/${id}`), api(`/api/recommendations/${id}/explain/${hid}`)])
       .then(([a, b]) => { setR(a); setD(b) }).catch(e => setErr(e.message))
   }, [id, hid])
+  const startClaim = async () => {
+    setStarting(true)
+    try {
+      const c = await api('/api/claims', { method: 'POST', body: { recommendation_id: Number(id), hospital_id: hid } })
+      notify(`Claim ${c.number} started. The hospital insurance desk has been notified.`)
+      nav(`/claims/${c.id}`)
+    } catch (e) { notify(e.message, 'error') } finally { setStarting(false) }
+  }
   if (err) return <Empty title="Could not build the plan">{err}</Empty>
   if (!r || !d) return <Loading />
 
@@ -61,7 +71,10 @@ export default function AdmissionPlan() {
     <div className="stack gap16 plan" style={{ maxWidth: 980 }}>
       <div className="row between no-print">
         <Link to={`/results/${id}`} className="row small" style={{ gap: 6 }}><ArrowLeft size={15} />Back to results</Link>
-        <button className="btn" onClick={() => window.print()}><Printer size={15} />Print or save as PDF</button>
+        <div className="row">
+          <button className="btn secondary" onClick={() => window.print()}><Printer size={15} />Print or save as PDF</button>
+          {d?.hospital?.cashless && user.role === 'patient' && <button className="btn" disabled={starting} onClick={startClaim}><FileCheck2 size={15} />Start cashless claim</button>}
+        </div>
       </div>
       <div className="no-print"><Guide page="plan" /></div>
 

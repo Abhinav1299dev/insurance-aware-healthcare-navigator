@@ -17,6 +17,8 @@ import Admin from './pages/Admin'
 import Welcome from './pages/Welcome'
 import HospitalProfile from './pages/HospitalProfile'
 import AdmissionPlan from './pages/AdmissionPlan'
+import Claims from './pages/Claims'
+import ClaimDetail from './pages/ClaimDetail'
 
 function Protected({ children, roles }) {
   const { user, ready } = useApp()
@@ -38,6 +40,8 @@ function App() {
       <Route path="/find" element={<Protected><FindCare /></Protected>} />
       <Route path="/results/:id" element={<Protected><Results /></Protected>} />
       <Route path="/results/:id/plan/:hid" element={<Protected><AdmissionPlan /></Protected>} />
+      <Route path="/claims" element={<Protected><Claims /></Protected>} />
+      <Route path="/claims/:id" element={<Protected><ClaimDetail /></Protected>} />
       <Route path="/history" element={<Protected><History /></Protected>} />
       <Route path="/hospitals" element={<Protected><Hospitals /></Protected>} />
       <Route path="/hospitals/:id" element={<Protected><HospitalProfile /></Protected>} />
