@@ -18,10 +18,13 @@ class User(Base):
     email: Mapped[str] = mapped_column(String(255), unique=True, index=True)
     name: Mapped[str] = mapped_column(String(120))
     password_hash: Mapped[str] = mapped_column(String(255))
-    role: Mapped[str] = mapped_column(String(20), default="patient")  # patient | staff | admin
+    role: Mapped[str] = mapped_column(String(20), default="patient")  # patient | staff | insurer | admin
     age: Mapped[int | None] = mapped_column(Integer, nullable=True)
     city: Mapped[str | None] = mapped_column(String(80), nullable=True)
     active: Mapped[bool] = mapped_column(Boolean, default=True)
+    # Organisation of a staff user (their hospital) or an insurer user (their company); empty for others.
+    hospital_id: Mapped[str | None] = mapped_column(String(20), nullable=True)
+    insurer: Mapped[str | None] = mapped_column(String(120), nullable=True)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=now)
     policies: Mapped[list[Policy]] = relationship(back_populates="owner", cascade="all, delete-orphan")
 
@@ -113,3 +116,75 @@ class AuditLog(Base):
     duration_ms: Mapped[int] = mapped_column(Integer, default=0)
     ip: Mapped[str] = mapped_column(String(64), default="")
     action: Mapped[str] = mapped_column(String(80), default="")
+
+
+class Claim(Base):
+    """A cashless claim, from the patient's intimation to settlement (see engine/claims.py)."""
+
+    __tablename__ = "claims"
+    id: Mapped[int] = mapped_column(primary_key=True)
+    number: Mapped[str] = mapped_column(String(30), unique=True, index=True)
+    user_id: Mapped[int] = mapped_column(ForeignKey("users.id"), index=True)
+    policy_id: Mapped[int] = mapped_column(ForeignKey("policies.id", ondelete="CASCADE"), index=True)
+    recommendation_id: Mapped[int | None] = mapped_column(
+        ForeignKey("recommendations.id", ondelete="SET NULL"), nullable=True
+    )
+    hospital_id: Mapped[str] = mapped_column(String(20), index=True)
+    hospital_name: Mapped[str] = mapped_column(String(200))
+    insurer: Mapped[str] = mapped_column(String(120), default="")
+    procedure: Mapped[str] = mapped_column(String(40))
+    request: Mapped[dict] = mapped_column(JSON)  # admission, age, room category, ...
+    estimate: Mapped[dict] = mapped_column(JSON)  # cost breakdown shown to the patient
+    status: Mapped[str] = mapped_column(String(30), default="intimated", index=True)
+    documents: Mapped[list] = mapped_column(JSON, default=list)
+    approved_amount: Mapped[float | None] = mapped_column(Float, nullable=True)
+    final_bill: Mapped[float | None] = mapped_column(Float, nullable=True)
+    settled_amount: Mapped[float | None] = mapped_column(Float, nullable=True)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=now)
+    updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=now)
+    events: Mapped[list[ClaimEvent]] = relationship(
+        back_populates="claim", cascade="all, delete-orphan", order_by="ClaimEvent.id"
+    )
+
+
+class ClaimEvent(Base):
+    __tablename__ = "claim_events"
+    id: Mapped[int] = mapped_column(primary_key=True)
+    claim_id: Mapped[int] = mapped_column(ForeignKey("claims.id", ondelete="CASCADE"), index=True)
+    ts: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=now)
+    actor_id: Mapped[int | None] = mapped_column(Integer, nullable=True)
+    actor_name: Mapped[str] = mapped_column(String(120), default="")
+    actor_role: Mapped[str] = mapped_column(String(20), default="")
+    action: Mapped[str] = mapped_column(String(30))
+    status: Mapped[str] = mapped_column(String(30))
+    note: Mapped[str] = mapped_column(Text, default="")
+    amount: Mapped[float | None] = mapped_column(Float, nullable=True)
+    claim: Mapped[Claim] = relationship(back_populates="events")
+
+
+class ClaimDocument(Base):
+    """A file attached to a claim (stored on disk under UPLOAD_DIR/claims/<claim id>/)."""
+
+    __tablename__ = "claim_documents"
+    id: Mapped[int] = mapped_column(primary_key=True)
+    claim_id: Mapped[int] = mapped_column(ForeignKey("claims.id", ondelete="CASCADE"), index=True)
+    kind: Mapped[str] = mapped_column(String(120))  # one of the claim document names
+    filename: Mapped[str] = mapped_column(String(255))
+    content_type: Mapped[str] = mapped_column(String(80))
+    size: Mapped[int] = mapped_column(Integer)
+    stored_as: Mapped[str] = mapped_column(String(80))
+    uploaded_by: Mapped[str] = mapped_column(String(120), default="")
+    uploaded_role: Mapped[str] = mapped_column(String(20), default="")
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=now)
+
+
+class Notification(Base):
+    __tablename__ = "notifications"
+    id: Mapped[int] = mapped_column(primary_key=True)
+    user_id: Mapped[int] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"), index=True)
+    title: Mapped[str] = mapped_column(String(200))
+    body: Mapped[str] = mapped_column(Text, default="")
+    link: Mapped[str] = mapped_column(String(255), default="")
+    kind: Mapped[str] = mapped_column(String(20), default="info")  # info | action | success | warning
+    read: Mapped[bool] = mapped_column(Boolean, default=False)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=now, index=True)

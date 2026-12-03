@@ -3,6 +3,7 @@ import { CheckCircle2, CircleAlert, ShieldCheck, ThumbsDown, ThumbsUp, X, XCircl
 import { api, inr, pct, titleCase } from '../api'
 import { useApp } from '../context'
 import { Cited, Loading, Verdict } from './ui'
+import Guide from './Guide'
 
 const FEATURE_LABEL = { cashless: 'Cashless network', affordability: 'Affordability', proximity: 'Distance', nabh: 'NABH accreditation', volume: 'Specialty volume', rating: 'Patient rating' }
 const RULE_LABEL = { initial_waiting_period: 'Initial waiting period', specific_waiting_period: 'Procedure waiting period', ped_waiting_period: 'Pre-existing disease wait',
@@ -17,7 +18,12 @@ export default function Explain({ rid, hid, onClose }) {
   useEffect(() => { const k = (e) => e.key === 'Escape' && onClose(); addEventListener('keydown', k); return () => removeEventListener('keydown', k) }, [onClose])
 
   const cite = (code) => { setHl(code); setTimeout(() => document.getElementById(`ev-${code}`)?.scrollIntoView({ behavior: 'smooth', block: 'center' }), 30) }
-  const feedback = async (helpful) => { await api(`/api/recommendations/${rid}/feedback`, { method: 'POST', body: { hospital_id: hid, helpful } }); setSent(true); notify('Thanks. Feedback is used when the ranker is retrained.') }
+  const feedback = async (helpful) => {
+    try {
+      await api(`/api/recommendations/${rid}/feedback`, { method: 'POST', body: { hospital_id: hid, helpful } })
+      setSent(true); notify('Thanks. Feedback is used when the ranker is retrained.')
+    } catch (e) { notify(e.message, 'error') }
+  }
 
   return (
     <div className="drawer-bg" onClick={onClose}>
@@ -42,6 +48,7 @@ function Body({ d, hl, cite, feedback, sent }) {
   const copayCut = c.after_deductible - c.claim
   return (
     <div className="drawer-body">
+      <Guide page="explain" />
       <div className="card card-pad stack">
         <div className="row between"><div className="row"><Verdict v={h.verdict} />{h.nabh && <span className="chip blue">NABH</span>}</div>
           <div className="row small"><span className={`chip ${d.explanation.method === 'llm' ? 'blue' : 'gray'}`}>{d.explanation.method === 'llm' ? 'Written by Claude' : 'Grounded template'}</span>
@@ -75,6 +82,25 @@ function Body({ d, hl, cite, feedback, sent }) {
           </div>
         </div>
       </div>
+
+      {h.room_options?.length > 1 && (
+        <div className="card">
+          <div className="card-head"><div><h3>What if you choose a different room?</h3><div className="muted small">Your policy pays room rent up to {inr(h.room_limit)} a day. Above that, room-linked charges are cut proportionately.</div></div></div>
+          <table className="table">
+            <thead><tr><th>Room</th><th style={{ textAlign: 'right' }}>Per day</th><th style={{ textAlign: 'right' }}>You pay</th><th style={{ textAlign: 'right' }}>Difference</th></tr></thead>
+            <tbody>{h.room_options.map(o => {
+              const diff = o.oop - c.oop
+              return (
+                <tr key={o.category} style={o.category === h.room_category ? { background: 'var(--primary-50)' } : null}>
+                  <td style={{ fontWeight: 600 }}>{o.label}{o.category === h.room_category && <span className="faint small"> · your choice</span>}</td>
+                  <td className="num" style={{ textAlign: 'right' }}>{inr(o.rent)} {o.within_limit ? <span className="chip green">within limit</span> : <span className="chip amber">over limit</span>}</td>
+                  <td className="num" style={{ textAlign: 'right', fontWeight: 600 }}>{inr(o.oop)}</td>
+                  <td className="num" style={{ textAlign: 'right', color: diff < -0.5 ? 'var(--green)' : diff > 0.5 ? 'var(--red)' : 'var(--muted)' }}>{Math.abs(diff) < 0.5 ? '—' : `${diff < 0 ? 'save ' : '+'}${inr(Math.abs(diff))}`}</td>
+                </tr>)
+            })}</tbody>
+          </table>
+        </div>
+      )}
 
       <div className="card">
         <div className="card-head"><div><h3>Why it ranked here</h3><div className="muted small">TreeSHAP contributions from the ranking model. Score = base value + sum of contributions.</div></div></div>

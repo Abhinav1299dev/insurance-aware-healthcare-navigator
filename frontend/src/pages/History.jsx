@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react'
+import Guide from '../components/Guide'
 import { useNavigate } from 'react-router-dom'
 import { History as HistoryIcon } from 'lucide-react'
 import { api, fmtDate, fmtTime, inr } from '../api'
@@ -10,6 +11,7 @@ export default function History() {
   useEffect(() => { api('/api/recommendations').then(setRows) }, [])
   return (
     <div className="stack gap16">
+      <Guide page="history" />
       <div className="page-head"><div><h1>History</h1><p>Your previous searches. Open one to see the ranking and explanations again.</p></div></div>
       <div className="card">
         {!rows ? <Loading /> : !rows.length ? <Empty icon={HistoryIcon} title="Nothing here yet">Searches you run will be listed here.</Empty> : (

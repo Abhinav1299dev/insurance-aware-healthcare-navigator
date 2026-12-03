@@ -1,0 +1,50 @@
+{
+  // Terminal → Run Task...
+  "version": "2.0.0",
+  "tasks": [
+    {
+      "label": "Setup (first time)",
+      "type": "shell",
+      "command": "powershell -ExecutionPolicy Bypass -File scripts/setup.ps1",
+      "problemMatcher": []
+    },
+    {
+      "label": "Start app",
+      "type": "shell",
+      "command": "powershell -ExecutionPolicy Bypass -File scripts/start.ps1",
+      "isBackground": true,
+      "problemMatcher": []
+    },
+    {
+      "label": "Start in dev mode (API + Vite)",
+      "type": "shell",
+      "command": "powershell -ExecutionPolicy Bypass -File scripts/start.ps1 -Dev",
+      "isBackground": true,
+      "problemMatcher": []
+    },
+    {
+      "label": "Backend: lint and tests",
+      "type": "shell",
+      "command": "../.venv/Scripts/python -m ruff check . ; ../.venv/Scripts/python -m pytest -q",
+      "options": { "cwd": "${workspaceFolder}/backend", "env": { "LLM_ENABLED": "off" } },
+      "group": "test",
+      "problemMatcher": []
+    },
+    {
+      "label": "Frontend: lint and tests",
+      "type": "shell",
+      "command": "npm run lint ; npm test",
+      "options": { "cwd": "${workspaceFolder}/frontend" },
+      "group": "test",
+      "problemMatcher": []
+    },
+    {
+      "label": "Frontend: build",
+      "type": "shell",
+      "command": "npm run build",
+      "options": { "cwd": "${workspaceFolder}/frontend" },
+      "group": "build",
+      "problemMatcher": []
+    }
+  ]
+}

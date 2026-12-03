@@ -1,16 +1,18 @@
 import { useState } from 'react'
 import { Link, Navigate, useNavigate } from 'react-router-dom'
-import { BadgeIndianRupee, FileSearch, ListChecks, Stethoscope } from 'lucide-react'
+import { BadgeIndianRupee, Building2, FileSearch, ListChecks, ShieldCheck, Stethoscope, UserRound, Wrench } from 'lucide-react'
 import { useApp } from '../context'
 
+// Demo accounts, one per role, each with what that role does (local development only).
 const DEMO = [
-  ['Patient', 'patient@navigator.local', 'Patient@12345'],
-  ['Hospital staff', 'staff@navigator.local', 'Staff@12345'],
-  ['Admin', 'admin@navigator.local', 'Admin@12345'],
+  ['Patient', 'patient@navigator.local', 'Patient@12345', UserRound, 'Finds hospitals, starts and tracks claims'],
+  ['Hospital desk', 'staff@navigator.local', 'Staff@12345', Building2, 'Sends pre-authorisations at Riverside'],
+  ['Claims officer', 'claims@navigator.local', 'Insurer@12345', ShieldCheck, 'Decides claims for Suraksha Insurance'],
+  ['Admin', 'admin@navigator.local', 'Admin@12345', Wrench, 'Runs the platform, model and audit log'],
 ]
 
 export default function Login({ register }) {
-  const { user, login, register: doRegister } = useApp()
+  const { user, meta, login, register: doRegister } = useApp()
   const nav = useNavigate()
   const [f, setF] = useState({ name: '', email: '', password: '', age: '' })
   const [err, setErr] = useState('')
@@ -26,6 +28,10 @@ export default function Login({ register }) {
     } catch (ex) { setErr(ex.message) } finally { setBusy(false) }
   }
   const set = (k) => (e) => setF({ ...f, [k]: e.target.value })
+  const demo = async (email, password) => {
+    setErr(''); setBusy(true)
+    try { await login(email, password); nav('/') } catch (ex) { setErr(ex.message) } finally { setBusy(false) }
+  }
 
   return (
     <div className="auth">
@@ -33,6 +39,7 @@ export default function Login({ register }) {
         <div className="row" style={{ gap: 10 }}>
           <div className="brand-mark"><Stethoscope size={18} color="#fff" /></div>
           <b style={{ fontSize: 16 }}>CareNavigator</b>
+          <Link to="/welcome" className="small" style={{ marginLeft: 'auto', color: '#b8c3dc' }}>About CareNavigator</Link>
         </div>
         <h1>Know what your policy covers before you choose a hospital.</h1>
         <p>Upload your health insurance policy, tell us the treatment you need, and get hospitals ranked by
@@ -60,13 +67,16 @@ export default function Login({ register }) {
           <div className="muted small" style={{ textAlign: 'center' }}>
             {register ? <>Already have an account? <Link to="/login">Sign in</Link></> : <>New here? <Link to="/register">Create an account</Link></>}
           </div>
-          {!register && (
+          {!register && meta?.demo_accounts && (
             <div className="demo">
-              <div style={{ fontWeight: 600, marginBottom: 6 }}>Demo accounts (local seed data)</div>
-              {DEMO.map(([r, e, p]) => (
-                <div key={e} className="row between"><span className="muted">{r}</span>
-                  <button type="button" onClick={() => setF({ ...f, email: e, password: p })}>Use {e.split('@')[0]}</button></div>
-              ))}
+              <div style={{ fontWeight: 600, marginBottom: 8 }}>Try it as any role (demo accounts, one click)</div>
+              <div className="demo-grid">
+                {DEMO.map(([r, e, p, Icon, what]) => (
+                  <button key={e} type="button" className="demo-tile" disabled={busy} aria-label={`Sign in as ${r}`} onClick={() => demo(e, p)}>
+                    <Icon size={17} /><b>{r}</b><span>{what}</span>
+                  </button>
+                ))}
+              </div>
             </div>
           )}
         </form>

@@ -5,9 +5,8 @@ from logging.config import fileConfig
 from alembic import context
 from sqlalchemy import engine_from_config, pool
 
-from app import models  # noqa: F401  (registers the tables on Base.metadata)
+from app import models  # importing the models registers their tables on Base.metadata
 from app.config import get_settings
-from app.db import Base
 
 config = context.config
 if config.config_file_name and not config.attributes.get("skip_logging"):
@@ -15,7 +14,7 @@ if config.config_file_name and not config.attributes.get("skip_logging"):
 if not config.get_main_option("sqlalchemy.url"):
     config.set_main_option("sqlalchemy.url", get_settings().database_url.replace("%", "%%"))
 
-target_metadata = Base.metadata
+target_metadata = models.Base.metadata
 
 
 def _is_sqlite() -> bool:

@@ -234,6 +234,44 @@ def test_deleting_a_policy_removes_its_recommendations(client, patient):
     ).json()
     hid = rec["results"][0]["id"]
     fb = {"hospital_id": hid, "helpful": True}
-    assert client.post(f"/api/recommendations/{rec['id']}/feedback", headers=patient, json=fb).status_code == 201
-    assert client.delete(f"/api/policies/{up['id']}", headers=patient).status_code == 204
+    r = client.post(f"/api/recommendations/{rec['id']}/feedback", headers=patient, json=fb)
+    assert r.status_code == 201
+    r = client.delete(f"/api/policies/{up['id']}", headers=patient)
+    assert r.status_code == 204
     assert client.get(f"/api/recommendations/{rec['id']}", headers=patient).status_code == 404
+
+
+def test_meta_offers_demo_accounts_only_in_development(client, monkeypatch):
+    from app.config import get_settings
+
+    assert client.get("/api/meta").json()["demo_accounts"] is True
+    monkeypatch.setattr(get_settings(), "app_env", "production")
+    assert client.get("/api/meta").json()["demo_accounts"] is False
+
+
+def test_cover_timeline_endpoint(client, patient):
+    pid = policy_id(client, patient, "Arogya")
+    t = client.get(f"/api/policies/{pid}/timeline", headers=patient).json()
+    knee = next(x for x in t["items"] if x["procedure"] == "knee_replacement")
+    assert knee["status"] == "waiting" and knee["clause"] == "S-7"
+    assert client.get("/api/policies/999999/timeline", headers=patient).status_code == 404
+
+
+def test_hospital_profile(client, patient):
+    p = client.get("/api/hospitals/H01", headers=patient).json()
+    assert p["name"].startswith("Riverside") and p["packages"] and p["departments"]
+    assert [r["rent"] for r in p["rooms"]] == sorted(r["rent"] for r in p["rooms"])
+    assert any(f["name"].startswith("Insurance") and f["available"] for f in p["facilities"])
+    assert client.get("/api/hospitals/NOPE", headers=patient).status_code == 404
+
+
+def test_results_include_room_options(client, patient):
+    pid = policy_id(client, patient, "Suraksha")
+    r = client.post(
+        "/api/recommendations",
+        headers=patient,
+        json={"policy_id": pid, "procedure": "hernia_repair", "admission": "2027-01-18", "age": 45},
+    ).json()
+    top = r["results"][0]
+    chosen = next(o for o in top["room_options"] if o["category"] == top["room_category"])
+    assert chosen["oop"] == pytest.approx(top["cost"]["oop"], abs=0.01)

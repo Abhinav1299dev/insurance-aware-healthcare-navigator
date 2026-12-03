@@ -1,16 +1,20 @@
+from datetime import date
+
 from fastapi import APIRouter, Depends, File, Form, HTTPException, UploadFile
 from fastapi.responses import FileResponse
 from sqlalchemy import delete as sa_delete
-from sqlalchemy import select
+from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
 from app.config import get_settings
 from app.db import get_db
-from app.models import Feedback, Policy, Recommendation, User
+from app.engine.planner import cover_timeline
+from app.models import Claim, Feedback, Policy, Recommendation, User
 from app.schemas import CoverageUpdate, PolicyDetail, PolicyOut
 from app.security import current_user
+from app.services import ecard, retrieval
 from app.services import policies as svc
-from app.services import retrieval
+from app.services.recommend import coverage_from_policy
 
 router = APIRouter(prefix="/api/policies", tags=["policies"])
 MAX_BYTES = 20 * 1024 * 1024
@@ -26,7 +30,7 @@ def _own(db: Session, pid: int, user: User) -> Policy:
 @router.get("", response_model=list[PolicyOut])
 def list_policies(user: User = Depends(current_user), db: Session = Depends(get_db)):
     q = select(Policy).order_by(Policy.created_at.desc())
-    if user.role == "patient":
+    if user.role in ("patient", "insurer"):  # an insurer sees claims, not patients' policy files
         q = q.where(Policy.owner_id == user.id)
     return db.scalars(q).all()
 
@@ -100,6 +104,9 @@ def reprocess(pid: int, user: User = Depends(current_user), db: Session = Depend
 @router.delete("/{pid}", status_code=204)
 def delete(pid: int, user: User = Depends(current_user), db: Session = Depends(get_db)):
     p = _own(db, pid, user)
+    n = db.scalar(select(func.count()).select_from(Claim).where(Claim.policy_id == p.id))
+    if n:
+        raise HTTPException(409, f"This policy has {n} claim{'s' if n > 1 else ''} on record and cannot be deleted")
     # Remove dependent rows explicitly as well as via ON DELETE CASCADE: databases created
     # before the migrations were added have foreign keys without the cascade.
     rec_ids = select(Recommendation.id).where(Recommendation.policy_id == p.id)
@@ -116,3 +123,21 @@ def search(pid: int, q: str, k: int = 4, user: User = Depends(current_user), db:
     p = _own(db, pid, user)
     idx = retrieval.index_for(p)
     return {"query": q, "backend": f"bm25+{idx.dense_name}, rrf k=60", "results": idx.search(q, max(1, min(k, 10)))}
+
+
+@router.get("/{pid}/timeline")
+def timeline(pid: int, user: User = Depends(current_user), db: Session = Depends(get_db)):
+    """When each treatment becomes claimable under this policy (waiting periods and exclusions)."""
+    p = _own(db, pid, user)
+    if p.status != "processed":
+        raise HTTPException(409, "Policy has not been processed")
+    return cover_timeline(coverage_from_policy(p, []), date.today())
+
+
+@router.get("/{pid}/card")
+def health_card(pid: int, user: User = Depends(current_user), db: Session = Depends(get_db)):
+    """The policyholder's e-health card; its QR code links to the public verification page."""
+    p = _own(db, pid, user)
+    if p.status != "processed":
+        raise HTTPException(409, "Policy has not been processed")
+    return ecard.card(p, db.get(User, p.owner_id))

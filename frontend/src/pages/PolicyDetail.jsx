@@ -4,6 +4,9 @@ import { ArrowLeft, Download, MessageSquareText, Pencil, RefreshCw, Save, Search
 import { api, fmtDate, inr, pct, titleCase } from '../api'
 import { useApp } from '../context'
 import { Confidence, Loading } from '../components/ui'
+import Guide from '../components/Guide'
+import CoverTimeline from '../components/CoverTimeline'
+import HealthCard from '../components/HealthCard'
 
 const FIELDS = [
   ['insurer', 'Insurer', 'text'], ['plan_name', 'Plan name', 'text'], ['policy_start', 'Cover start date', 'date'],
@@ -65,6 +68,7 @@ export default function PolicyDetail() {
   return (
     <div className="stack gap16">
       <Link to="/policies" className="row small" style={{ gap: 6 }}><ArrowLeft size={15} />All policies</Link>
+      <Guide page="policies" />
       <div className="page-head">
         <div>
           <div className="muted small">{p.insurer || 'Insurer not detected'}</div>
@@ -84,8 +88,17 @@ export default function PolicyDetail() {
       {p.error && <div className="banner danger">{p.error}</div>}
 
       <div className="tabs">
-        {[['coverage', 'Extracted coverage'], ['clauses', 'Clauses'], ['ask', 'Ask your policy']].map(([k, l]) => <button key={k} className={tab === k ? 'on' : ''} onClick={() => setTab(k)}>{l}</button>)}
+        {[['coverage', 'Extracted coverage'], ['timeline', 'When am I covered?'], ['card', 'E-health card'], ['clauses', 'Clauses'], ['ask', 'Ask your policy']].map(([k, l]) => <button key={k} className={tab === k ? 'on' : ''} onClick={() => setTab(k)}>{l}</button>)}
       </div>
+
+      {tab === 'card' && (p.status === 'processed' ? <HealthCard policyId={p.id} /> : <div className="card card-pad muted">Process the policy first.</div>)}
+
+      {tab === 'timeline' && (
+        <div className="card">
+          <div className="card-head"><div><h2>When is each treatment covered?</h2><div className="muted small">Computed by the same rules engine that checks eligibility for a hospital search.</div></div></div>
+          <div className="card-body">{p.status === 'processed' ? <CoverTimeline policyId={p.id} /> : <span className="muted">Process the policy first.</span>}</div>
+        </div>
+      )}
 
       {tab === 'coverage' && (
         <div className="card">

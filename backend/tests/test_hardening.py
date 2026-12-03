@@ -204,19 +204,29 @@ def test_migrations_upgrade_downgrade_and_match_models(tmp_path):
     eng.dispose()
 
 
+def command_head(cfg) -> str:
+    from alembic.script import ScriptDirectory
+
+    return ScriptDirectory.from_config(cfg).get_current_head()
+
+
 def test_legacy_create_all_database_is_stamped_and_upgraded(tmp_path):
     from alembic import command
     from alembic.migration import MigrationContext
-    from sqlalchemy import create_engine
+    from sqlalchemy import create_engine, text
 
-    from app.db import BASELINE_REVISION, Base
+    from app.db import BASELINE_REVISION
 
     url = f"sqlite:///{(tmp_path / 'legacy.db').as_posix()}"
     eng = create_engine(url)
-    Base.metadata.create_all(eng)  # how the app built databases before migrations
     cfg = _migration_cfg(url)
+    # A database as create_all() built it before migrations existed: the baseline
+    # tables and no alembic_version table.
+    command.upgrade(cfg, BASELINE_REVISION)
+    with eng.begin() as conn:
+        conn.execute(text("DROP TABLE alembic_version"))
     command.stamp(cfg, BASELINE_REVISION)
     command.upgrade(cfg, "head")
     with eng.connect() as conn:
-        assert MigrationContext.configure(conn).get_current_revision() == "0002"
+        assert MigrationContext.configure(conn).get_current_revision() == command_head(cfg)
     eng.dispose()

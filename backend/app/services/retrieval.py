@@ -71,8 +71,13 @@ class Doc:
 
 
 class _Dense:
-    def fit(self, texts: list[str]) -> None: ...
-    def scores(self, query: str) -> np.ndarray: ...
+    """Interface for the dense side of hybrid retrieval."""
+
+    def fit(self, texts: list[str]) -> None:
+        raise NotImplementedError
+
+    def scores(self, query: str) -> np.ndarray:
+        raise NotImplementedError
 
 
 class LSADense(_Dense):
