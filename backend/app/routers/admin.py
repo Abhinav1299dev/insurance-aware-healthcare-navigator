@@ -9,6 +9,7 @@ from app.models import AuditLog, Feedback, Hospital, Policy, Recommendation, Use
 from app.schemas import HospitalIn, HospitalOut, RoleUpdate, UserOut
 from app.security import current_user, require_role
 from app.services import llm_status
+from app.services.hospital_profile import profile
 from app.services.ingest import ocr_available
 from app.services.ranker import FEATURES, ranker
 from app.services.recommend import AREAS
@@ -38,6 +39,14 @@ def meta():
 @router.get("/hospitals", response_model=list[HospitalOut])
 def hospitals(user: User = Depends(current_user), db: Session = Depends(get_db)):
     return db.scalars(select(Hospital).order_by(Hospital.name)).all()
+
+
+@router.get("/hospitals/{hid}")
+def hospital_profile(hid: str, user: User = Depends(current_user), db: Session = Depends(get_db)):
+    h = db.get(Hospital, hid)
+    if not h:
+        raise HTTPException(404, "Hospital not found")
+    return profile(h)
 
 
 @router.put("/hospitals/{hid}", response_model=HospitalOut)
