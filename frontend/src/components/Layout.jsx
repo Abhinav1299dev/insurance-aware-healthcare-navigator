@@ -1,6 +1,7 @@
 import { NavLink, useNavigate } from 'react-router-dom'
 import { Building2, FileText, History, LayoutDashboard, LogOut, Search, Shield, Stethoscope } from 'lucide-react'
 import { useApp } from '../context'
+import { PresenterToggle } from './Guide'
 
 export function Brand() {
   return (
@@ -34,8 +35,9 @@ export default function Layout({ children }) {
       </aside>
       <div className="main">
         <header className="topbar">
-          <div className="muted small">Group P51 · Explainable AI for Insurance-Aware Healthcare Navigation</div>
+          <div className="muted small topbar-title">Group P51 · Explainable AI for Insurance-Aware Healthcare Navigation</div>
           <div className="row">
+            <PresenterToggle />
             <div style={{ textAlign: 'right' }}>
               <div style={{ fontWeight: 600 }}>{user.name}</div>
               <div className="faint small" style={{ textTransform: 'capitalize' }}>{user.role}</div>

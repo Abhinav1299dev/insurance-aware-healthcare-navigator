@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react'
 import { Activity, Building2, FileText, Gauge, RefreshCw, ThumbsUp, Users } from 'lucide-react'
 import { api, fmtTime, titleCase } from '../api'
 import { useApp } from '../context'
+import Guide from '../components/Guide'
 import { Loading, Stat } from '../components/ui'
 
 const FEATURE_LABEL = { cashless: 'Cashless network', affordability: 'Affordability', proximity: 'Distance', nabh: 'NABH', volume: 'Specialty volume', rating: 'Rating' }
@@ -34,6 +35,7 @@ export default function Admin() {
 
   return (
     <div className="stack gap16">
+      <Guide page="admin" />
       <div className="page-head"><div><h1>Admin console</h1><p>System health, the ranking model, users and the audit trail.</p></div></div>
       <div className="tabs">{tabs.map(([k, l]) => <button key={k} className={tab === k ? 'on' : ''} onClick={() => setTab(k)}>{l}</button>)}</div>
 

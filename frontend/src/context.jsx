@@ -8,6 +8,13 @@ export function AppProvider({ children }) {
   const [meta, setMeta] = useState(null)
   const [ready, setReady] = useState(false)
   const [toast, setToast] = useState(null)
+  const [presenter, setPresenterState] = useState(() => {
+    try { return localStorage.getItem('presenter') === '1' } catch { return false }
+  })
+  const setPresenter = useCallback((on) => {
+    setPresenterState(on)
+    try { localStorage.setItem('presenter', on ? '1' : '0') } catch { /* storage blocked: keep it for this visit only */ }
+  }, [])
 
   const notify = useCallback((msg, kind = 'info') => {
     setToast({ msg, kind })
@@ -34,7 +41,7 @@ export function AppProvider({ children }) {
   }
 
   return (
-    <Ctx.Provider value={{ user, meta, ready, login, register, logout, notify }}>
+    <Ctx.Provider value={{ user, meta, ready, login, register, logout, notify, presenter, setPresenter }}>
       {children}
       {toast && <div className={`toast ${toast.kind === 'error' ? 'error' : ''}`}>{toast.msg}</div>}
     </Ctx.Provider>
