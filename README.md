@@ -45,8 +45,8 @@ backend/app/
   sample_data.py, seed.py  demo hospitals, policies and accounts
 backend/migrations/      Alembic schema migrations
 backend/evaluation/      gold annotations, metrics, retrieval ablation
-backend/tests/           81 backend tests
-frontend/src/            React app (pages/, components/), 22 Vitest tests
+backend/tests/           132 backend tests
+frontend/src/            React app (pages/, components/), 29 Vitest tests
 docs/adr/                architecture decision records
 ```
 

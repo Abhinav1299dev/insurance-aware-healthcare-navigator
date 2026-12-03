@@ -9,6 +9,7 @@ from __future__ import annotations
 
 import hashlib
 import hmac
+import re
 from datetime import date
 
 from app.config import get_settings
@@ -28,10 +29,11 @@ def token(pid: int) -> str:
 
 def parse(tok: str) -> int | None:
     """Policy id if the token's signature is valid, else None."""
-    pid, _, sig = tok.partition("-")
-    if not pid.isdigit() or len(pid) > 9:
+    m = re.fullmatch(r"([0-9]{1,9})-([0-9a-f]{20})", tok)
+    if not m:
         return None
-    return int(pid) if hmac.compare_digest(sig, _sig(int(pid))) else None
+    pid = int(m.group(1))
+    return pid if hmac.compare_digest(m.group(2), _sig(pid)) else None
 
 
 def card_number(p: Policy) -> str:

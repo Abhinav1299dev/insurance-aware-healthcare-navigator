@@ -169,3 +169,83 @@ def test_health_card_and_public_verification(client, users):
     assert anon.get(f"/api/verify/{forged}").status_code == 404
     assert anon.get("/api/verify/abc").status_code == 404
     assert client.get(f"/api/policies/{pid}/card", headers=users["insurer"]).status_code == 404
+
+
+def test_promoted_users_need_an_organisation(client, users):
+    a = users["admin"]
+    r = client.post(
+        "/api/auth/register", json={"name": "New Officer", "email": "officer2@example.com", "password": "Officer@12345"}
+    )
+    assert r.status_code in (200, 201), r.text
+    client.cookies.clear()
+    uid = r.json()["user"]["id"]
+    # promoting without a company is refused; with another company the officer sees none of Suraksha's claims
+    assert client.patch(f"/api/admin/users/{uid}", headers=a, json={"role": "insurer"}).status_code == 422
+    assert (
+        client.patch(f"/api/admin/users/{uid}", headers=a, json={"role": "staff", "hospital_id": "NOPE"}).status_code
+        == 422
+    )
+    r = client.patch(f"/api/admin/users/{uid}", headers=a, json={"role": "insurer", "insurer": "Other Health Co"})
+    assert r.status_code == 200 and r.json()["insurer"] == "Other Health Co"
+    h = login(client, "officer2@example.com", "Officer@12345")
+    assert client.get("/api/claims", headers=h).json() == []
+    orgs = client.get("/api/admin/organisations", headers=a).json()
+    assert any(x["id"] == "H01" for x in orgs["hospitals"]) and orgs["insurers"]
+    # moving back to patient clears the organisation
+    r = client.patch(f"/api/admin/users/{uid}", headers=a, json={"role": "patient"})
+    assert r.json()["insurer"] is None
+
+
+def test_no_approval_without_an_assessment_and_policy_with_claims_is_kept(client, users, monkeypatch):
+    p, s, i = users["patient"], users["staff"], users["insurer"]
+    rec = recommend(client, p, "cataract")
+    cid = intimate(client, p, rec["id"], "H01").json()["id"]
+    client.put(f"/api/claims/{cid}/documents", headers=s, json={"documents": list(REQUIRED_DOCS)})
+    assert act(client, s, cid, "submit").status_code == 200
+    from app.routers import claims as router
+
+    monkeypatch.setattr(router.svc, "assess", lambda *a, **k: {"available": False, "reason": "package removed"})
+    r = act(client, i, cid, "approve", amount=99_000_000)
+    assert r.status_code == 409 and "package removed" in r.json()["detail"]
+    monkeypatch.undo()
+
+    pid = client.get(f"/api/claims/{cid}", headers=p).json()["policy_id"]
+    r = client.delete(f"/api/policies/{pid}", headers=p)
+    assert r.status_code == 409 and "claim" in r.json()["detail"]
+    assert client.get(f"/api/claims/{cid}", headers=i).status_code == 200
+
+    # cancelling before the decision voids the clock instead of counting as "met"
+    before = client.get("/api/claims/stats", headers=i).json()
+    assert act(client, p, cid, "cancel").status_code == 200
+    after = client.get("/api/claims/stats", headers=i).json()
+    assert after["sla_met_pct"] == before["sla_met_pct"]
+    titles = [n["title"] for n in client.get("/api/notifications", headers=s).json()["items"]]
+    assert any("cancelled" in t for t in titles)
+
+
+def test_sum_insured_committed_to_other_claims_is_shown(client, users):
+    from app.db import SessionLocal
+    from app.engine import claims as C
+    from app.models import Claim
+    from app.services.claims import committed_elsewhere
+
+    p = users["patient"]
+    rec = recommend(client, p, "appendectomy")
+    first = intimate(client, p, rec["id"], "H01").json()["id"]
+    with SessionLocal() as db:  # setup: the first claim has been approved for 10,000
+        c = db.get(Claim, first)
+        before = committed_elsewhere(db, c)
+        c.status, c.approved_amount = C.APPROVED, 10_000
+        db.commit()
+    rec2 = recommend(client, p, "tonsillectomy")
+    second = intimate(client, p, rec2["id"], "H01").json()
+    with SessionLocal() as db:
+        assert committed_elsewhere(db, db.get(Claim, second["id"])) == before + 10_000
+    flags = [f["text"] for f in second["assessment"]["flags"]]
+    assert any("already committed to other claims" in t and "₹" in t for t in flags)
+    act(client, p, second["id"], "cancel")
+
+
+@pytest.mark.parametrize("tok", ["1-éé", "²-abc", "1-" + "g" * 20, "-" * 30, "99999999999-" + "0" * 20, ""])
+def test_verify_rejects_malformed_tokens_cleanly(client, tok):
+    assert TestClient(app).get(f"/api/verify/{tok}").status_code == 404

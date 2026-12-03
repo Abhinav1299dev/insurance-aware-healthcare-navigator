@@ -16,12 +16,20 @@ const STEPS = [
 const AUDIENCES = [
   [UserRound, 'For patients and families', ['Know the bill before admission', 'Avoid room-rent surprises', 'Printable cashless checklist']],
   [Hospital, 'For hospital staff', ['Keep tariffs and packages current', 'See which insurers you are cashless with', 'Fewer billing disputes at discharge']],
+  [Building2, 'For insurers', ['Pre-authorisations checked by the rules engine', 'IRDAI turnaround clocks', 'Approvals capped at the payable amount']],
   [ShieldCheck, 'For administrators', ['Audit log of every request', 'Ranking model you can retrain', 'Quality metrics shown openly']],
 ]
 
+// The headline as one sentence per language, so word order stays natural.
+const HEADLINE = {
+  en: <>Know what you will pay <span>before</span> you are admitted.</>,
+  hi: <>भर्ती होने से <span>पहले</span> जानिए आप कितना देंगे।</>,
+  mr: <>दाखल होण्याच्या <span>आधी</span> जाणून घ्या तुम्ही किती भरणार.</>,
+}
+
 export default function Welcome() {
   const { user } = useApp()
-  const { t } = useT()
+  const { t, lang } = useT()
   if (user) return <Navigate to="/" replace />
   return (
     <div className="landing">
@@ -40,7 +48,7 @@ export default function Welcome() {
       <section className="hero">
         <div className="hero-copy">
           <span className="chip blue"><Sparkles size={13} />{t('Explainable AI for health insurance')}</span>
-          <h1>{t('Know what you will pay')} <span>{t('before')}</span> {t('you are admitted.')}</h1>
+          <h1>{HEADLINE[lang] || HEADLINE.en}</h1>
           <p>Health policies hide the real cost in room-rent limits, sub-limits, co-payments and waiting periods.
             CareNavigator reads your policy, checks every rule, and ranks hospitals near you by what you will
             actually pay, with the clause behind every answer.</p>

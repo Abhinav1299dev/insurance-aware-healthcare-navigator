@@ -32,7 +32,7 @@ export const ROLES = {
     can: [
       'Review each pre-authorisation with the rules-engine assessment',
       'Approve, raise a query or reject, always with a reason',
-      'Every decision is timed against the IRDAI one-hour rule',
+      'Every decision is timed against the IRDAI limits (1 hour cashless, 3 hours discharge)',
       'Settle the final bill at discharge',
       'Amounts above the policy’s payable limit are blocked',
     ],

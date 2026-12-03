@@ -14,7 +14,7 @@ export default function Bell() {
   const [open, setOpen] = useState(false)
   const box = useRef(null)
   const load = useCallback(() => api('/api/notifications').then(setData).catch(() => {}), [])
-  useEffect(() => { load(); const id = setInterval(load, 15000); return () => clearInterval(id) }, [load])
+  useEffect(() => { load(); const id = setInterval(() => { if (!document.hidden) load() }, 15000); return () => clearInterval(id) }, [load])
   useEffect(() => {
     if (!open) return undefined
     const close = (e) => { if (box.current && !box.current.contains(e.target)) setOpen(false) }

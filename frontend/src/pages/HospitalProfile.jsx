@@ -4,16 +4,18 @@ import { ArrowLeft, BadgeCheck, BedDouble, Check, Minus, Phone, Search, ShieldCh
 import { api, inr } from '../api'
 import { Empty, HospitalMap, Loading, Stat } from '../components/ui'
 import Guide from '../components/Guide'
+import { useApp } from '../context'
 
 export default function HospitalProfile() {
   const { id } = useParams()
   const nav = useNavigate()
+  const { user } = useApp()
   const [h, setH] = useState(null)
   const [err, setErr] = useState('')
   const [policy, setPolicy] = useState(null)
   useEffect(() => { api(`/api/hospitals/${id}`).then(setH).catch(e => setErr(e.message)) }, [id])
   useEffect(() => { api('/api/policies').then(ps => setPolicy(ps.find(p => p.status === 'processed') || null)).catch(() => {}) }, [])
-  const points = useMemo(() => (h ? [{ ...h, rank: '+', cashless: true }] : []), [h])
+  const points = useMemo(() => (h ? [{ ...h, rank: '+', cashless: (h.networks || []).length > 0 }] : []), [h])
   if (err) return <Empty title="Hospital not found">{err}</Empty>
   if (!h) return <Loading />
 
@@ -41,7 +43,7 @@ export default function HospitalProfile() {
             <span className="row" style={{ gap: 4 }}><Phone size={14} />{h.phone}</span>
           </div>
         </div>
-        <button className="btn" onClick={() => nav('/find')}><Search size={15} />Estimate my cost here</button>
+        {user.role === 'patient' && <button className="btn" onClick={() => nav('/find')}><Search size={15} />Estimate my cost here</button>}
       </div>
 
       <div className="grid g4">
@@ -63,7 +65,7 @@ export default function HospitalProfile() {
                   <td className="num" style={{ textAlign: 'right' }}>{inr(r.rent)}</td>
                   {limit && <td>{r.rent <= limit
                     ? <span className="chip green">Within limit</span>
-                    : <span className="chip amber">Over by {inr(r.rent - limit)}: claim cut to {Math.round((limit / r.rent) * 100)}%</span>}</td>}
+                    : <span className="chip amber">Over by {inr(r.rent - limit)}: room-linked charges paid at {Math.round((limit / r.rent) * 100)}%</span>}</td>}
                 </tr>))}</tbody>
             </table>
           </div>

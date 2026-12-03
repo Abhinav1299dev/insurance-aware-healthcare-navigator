@@ -210,4 +210,7 @@ if DIST.exists():
 
     @app.get("/{full_path:path}", include_in_schema=False)
     def spa(full_path: str):
+        if full_path == "api" or full_path.startswith("api/"):
+            # An unknown API address is an error, not the web page.
+            return JSONResponse({"detail": "Not found"}, status_code=404)
         return FileResponse(spa_file(DIST, full_path))

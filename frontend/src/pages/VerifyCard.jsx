@@ -26,7 +26,10 @@ export default function VerifyCard() {
           </div>
         )}
         {!err && !c && <div className="spinner dark" style={{ margin: '80px auto' }} />}
-        {c && (
+        {c && c.status !== 'active' && (
+          <div className="banner warn"><ShieldAlert size={22} style={{ flex: 'none' }} /><div><b>Card found, cover not yet active</b><div className="small">The policy is still being processed. Ask the patient for the policy copy.</div></div></div>
+        )}
+        {c && c.status === 'active' && (
           <div className="stack gap16">
             <div className="banner ok"><BadgeCheck size={22} style={{ flex: 'none' }} />
               <div><b>{t('Verified')}: {c.card_number}</b><div className="small">Signature checked by CareNavigator on {fmtDate(c.verified_on)}. Match the name with the patient’s photo ID.</div></div></div>

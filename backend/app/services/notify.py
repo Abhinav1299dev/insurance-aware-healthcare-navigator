@@ -10,11 +10,12 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from app.engine.catalog import label
+from app.engine.money import inr, same_insurer
 from app.models import Claim, Notification, User
 
 
 def _inr(x: float | None) -> str:
-    return "" if x is None else f"INR {x:,.0f}"
+    return "" if x is None else inr(x)
 
 
 def desk_users(db: Session, claim: Claim) -> list[User]:
@@ -23,9 +24,8 @@ def desk_users(db: Session, claim: Claim) -> list[User]:
 
 
 def insurer_users(db: Session, claim: Claim) -> list[User]:
-    first = (claim.insurer or "").split(" ")[0].lower()
     users = db.scalars(select(User).where(User.role == "insurer", User.active)).all()
-    return [u for u in users if u.insurer and first and u.insurer.lower().startswith(first)]
+    return [u for u in users if same_insurer(u.insurer, claim.insurer)]
 
 
 def _send(db: Session, users: list[User], title: str, body: str, link: str, kind: str) -> None:
@@ -97,7 +97,9 @@ MESSAGES: dict[str, list[tuple[str, str, str, str]]] = {
         ("desk", "success", "{number} settled for {amount}", "Payment from {insurer}."),
     ],
     "cancel": [
-        ("desk", "info", "{number} cancelled by the patient", "No admission is needed for this claim."),
+        ("desk", "info", "{number} cancelled", "Cancelled by {actor}. No admission is needed for this claim."),
+        ("insurer", "info", "{number} cancelled", "Cancelled by {actor} before a decision was needed."),
+        ("patient", "info", "{number} cancelled", "Cancelled by {actor}."),
     ],
     "document": [
         ("desk", "info", "New document on {number}", "{actor} uploaded {note}"),

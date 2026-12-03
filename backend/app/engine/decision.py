@@ -10,6 +10,8 @@ from __future__ import annotations
 from dataclasses import dataclass, field
 from datetime import date
 
+from app.engine.money import inr
+
 # Regulatory defaults, used only when a policy is silent on a term.
 # IRDAI Master Circular on Health Insurance Business (29 May 2024) caps the
 # pre-existing disease waiting period at 36 months (previously 48).
@@ -134,7 +136,7 @@ def check_eligibility(req: Requirement, cov: Coverage, h: Hospital) -> list[Rule
         RuleResult(
             "sum_insured_available",
             cov.sum_insured - cov.si_used > 0,
-            f"INR {cov.sum_insured - cov.si_used:,} remaining",
+            f"{inr(cov.sum_insured - cov.si_used)} remaining",
             c.get("si"),
         )
     )

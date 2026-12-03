@@ -32,7 +32,8 @@ export function CountUp({ value, ms = 750 }) {
     return () => cancelAnimationFrame(raf)
   }, [target]) // eslint-disable-line react-hooks/exhaustive-deps
   if (!parts) return value
-  const decimals = String(parts[1]).includes('.') ? String(parts[1]).split('.')[1].length : 0
+  const raw = typeof value === 'string' ? value.match(/\d[\d,]*(?:\.(\d+))?/)?.[1] : String(value).split('.')[1]
+  const decimals = raw ? raw.length : 0
   const body = shown.toLocaleString('en-IN', { minimumFractionDigits: decimals, maximumFractionDigits: decimals })
   return <>{parts[0]}{body}{parts[2]}</>
 }

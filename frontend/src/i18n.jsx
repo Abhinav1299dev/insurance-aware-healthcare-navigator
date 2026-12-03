@@ -34,7 +34,7 @@ const HI = {
   'No room limit': 'कोई कमरा सीमा नहीं', 'Verified': 'सत्यापित', 'Genuine card': 'असली कार्ड',
   // claims
   'Intimated': 'सूचना दी गई', 'Pre-auth sent': 'प्री-ऑथ भेजा गया', 'Pre-authorisation sent': 'प्री-ऑथराइज़ेशन भेजा गया',
-  'Query raised': 'प्रश्न पूछा गया', 'Approved': 'मंज़ूर', 'Rejected': 'अस्वीकृत', 'Final bill submitted': 'अंतिम बिल जमा',
+  'Query raised': 'प्रश्न पूछा गया', 'Pre-auth submitted': 'प्री-ऑथ भेजा गया', 'Pre-auth approved': 'प्री-ऑथ मंज़ूर', 'Approved': 'मंज़ूर', 'Rejected': 'अस्वीकृत', 'Final bill submitted': 'अंतिम बिल जमा',
   'Final bill': 'अंतिम बिल', 'Settled': 'भुगतान हो गया', 'Cancelled': 'रद्द', 'Insurer': 'बीमा कंपनी',
   'Documents': 'दस्तावेज़', 'Upload': 'अपलोड', 'Uploaded files': 'अपलोड की गई फ़ाइलें',
   'PDF, JPG or PNG, up to 10 MB': 'PDF, JPG या PNG, 10 MB तक',
@@ -75,7 +75,7 @@ const MR = {
   'Treatments covered now': 'आता संरक्षित उपचार', 'Still in waiting period': 'प्रतीक्षा कालावधीत',
   'No room limit': 'खोली मर्यादा नाही', 'Verified': 'पडताळले', 'Genuine card': 'खरे कार्ड',
   'Intimated': 'सूचना दिली', 'Pre-auth sent': 'प्री-ऑथ पाठवले', 'Pre-authorisation sent': 'प्री-ऑथरायझेशन पाठवले',
-  'Query raised': 'प्रश्न विचारला', 'Approved': 'मंजूर', 'Rejected': 'नामंजूर', 'Final bill submitted': 'अंतिम बिल सादर',
+  'Query raised': 'प्रश्न विचारला', 'Pre-auth submitted': 'प्री-ऑथ पाठवले', 'Pre-auth approved': 'प्री-ऑथ मंजूर', 'Approved': 'मंजूर', 'Rejected': 'नामंजूर', 'Final bill submitted': 'अंतिम बिल सादर',
   'Final bill': 'अंतिम बिल', 'Settled': 'रक्कम दिली', 'Cancelled': 'रद्द', 'Insurer': 'विमा कंपनी',
   'Documents': 'कागदपत्रे', 'Upload': 'अपलोड', 'Uploaded files': 'अपलोड केलेल्या फाइल',
   'PDF, JPG or PNG, up to 10 MB': 'PDF, JPG किंवा PNG, 10 MB पर्यंत',

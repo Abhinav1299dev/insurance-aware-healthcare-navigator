@@ -12,6 +12,7 @@ import logging
 import re
 
 from app.config import get_settings
+from app.engine.money import inr  # noqa: F401  (re-exported for callers)
 from app.services import llm_status
 
 log = logging.getLogger(__name__)
@@ -24,17 +25,6 @@ FEATURE_TEXT = {
     "volume": ("high case volume for this specialty", "lower case volume for this specialty"),
     "rating": ("better patient rating", "lower patient rating"),
 }
-
-
-def inr(x: float) -> str:
-    """Indian digit grouping: 1,23,45,678."""
-    n = int(round(x))
-    s = str(abs(n))
-    if len(s) > 3:
-        head, tail = s[:-3], s[-3:]
-        head = re.sub(r"(\d)(?=(\d\d)+$)", r"\1,", head)
-        s = head + "," + tail
-    return ("-" if n < 0 else "") + "₹" + s
 
 
 def _cite(code: str | None) -> str:

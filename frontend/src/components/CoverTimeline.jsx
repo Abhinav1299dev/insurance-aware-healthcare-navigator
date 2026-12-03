@@ -27,8 +27,9 @@ export default function CoverTimeline({ policyId, compact = false }) {
   const nav = useNavigate()
   const [t, setT] = useState(null)
   const [all, setAll] = useState(!compact)
-  useEffect(() => { if (policyId) api(`/api/policies/${policyId}/timeline`).then(setT).catch(() => setT({ items: [], counts: {} })) }, [policyId])
+  useEffect(() => { if (policyId) api(`/api/policies/${policyId}/timeline`).then(setT).catch(() => setT({ error: true })) }, [policyId])
   if (!t) return <Loading />
+  if (t.error) return <div className="muted small">The cover timeline is not available for this policy. Check that it has been processed.</div>
   const items = all ? t.items : t.items.slice(0, 6)
   return (
     <div className="stack gap8">

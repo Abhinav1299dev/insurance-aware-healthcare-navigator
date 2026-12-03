@@ -8,6 +8,8 @@ import Guide from '../components/Guide'
 import { RoleCard } from '../components/roles'
 import { ClaimTable, useClaims } from './Claims'
 
+// Decision time: seconds under a minute (a fast demo decision), else minutes.
+const mins = (m) => (m == null ? '—' : m < 1 ? `${Math.max(1, Math.round(m * 60))} s` : `${m} min`)
 const open = (c) => !['settled', 'rejected', 'cancelled'].includes(c.status)
 
 function useStats() {
@@ -28,7 +30,7 @@ function Breakdown({ rows, title, who }) {
         <tbody>{rows.map(r => (
           <tr key={r.name}>
             <td style={{ fontWeight: 600 }}>{r.name}</td><td className="num">{r.total}</td><td className="num">{r.open}</td>
-            <td className="num">{r.avg_preauth_minutes != null ? `${r.avg_preauth_minutes} min` : '—'}</td>
+            <td className="num">{mins(r.avg_preauth_minutes)}</td>
             <td className="num">{r.sla_met_pct != null ? <span className={`chip ${r.sla_met_pct >= 90 ? 'green' : r.sla_met_pct >= 60 ? 'amber' : 'red'}`}>{r.sla_met_pct}%</span> : '—'}</td>
             <td className="num">{r.approval_rate != null ? `${r.approval_rate}%` : '—'}</td>
             <td className="num">{inr(r.approved_total)}</td><td className="num">{inr(r.settled_total)}</td>
@@ -96,7 +98,7 @@ export function InsurerHome() {
       </div>
       <div className="grid g4">
         <Stat icon={Inbox} label="Awaiting your decision" value={s.awaiting_insurer} sub="Oldest first in the queue" tone="amber" />
-        <Stat icon={Timer} label="Avg cashless decision" value={s.avg_preauth_minutes != null ? `${s.avg_preauth_minutes} min` : '—'} sub="IRDAI limit: 60 minutes" />
+        <Stat icon={Timer} label="Avg cashless decision" value={mins(s.avg_preauth_minutes)} sub="IRDAI limit: 60 minutes" />
         <Stat icon={Gauge} label="Within IRDAI limits" value={s.sla_met_pct != null ? `${s.sla_met_pct}%` : '—'} sub="Of all decisions taken" tone="green" />
         <Stat icon={BadgeIndianRupee} label="Settled" value={inr(s.settled_total)} sub={`${inr(s.approved_total)} pre-authorised · ${s.approval_rate != null ? `${s.approval_rate}% approved` : 'no decisions yet'}`} tone="green" />
       </div>

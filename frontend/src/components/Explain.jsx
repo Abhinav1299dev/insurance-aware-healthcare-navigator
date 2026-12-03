@@ -18,7 +18,12 @@ export default function Explain({ rid, hid, onClose }) {
   useEffect(() => { const k = (e) => e.key === 'Escape' && onClose(); addEventListener('keydown', k); return () => removeEventListener('keydown', k) }, [onClose])
 
   const cite = (code) => { setHl(code); setTimeout(() => document.getElementById(`ev-${code}`)?.scrollIntoView({ behavior: 'smooth', block: 'center' }), 30) }
-  const feedback = async (helpful) => { await api(`/api/recommendations/${rid}/feedback`, { method: 'POST', body: { hospital_id: hid, helpful } }); setSent(true); notify('Thanks. Feedback is used when the ranker is retrained.') }
+  const feedback = async (helpful) => {
+    try {
+      await api(`/api/recommendations/${rid}/feedback`, { method: 'POST', body: { hospital_id: hid, helpful } })
+      setSent(true); notify('Thanks. Feedback is used when the ranker is retrained.')
+    } catch (e) { notify(e.message, 'error') }
+  }
 
   return (
     <div className="drawer-bg" onClick={onClose}>

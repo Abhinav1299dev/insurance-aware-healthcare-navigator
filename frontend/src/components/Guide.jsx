@@ -151,7 +151,7 @@ export function PresenterToggle() {
   const { presenter, setPresenter } = useApp()
   return (
     <button className={`btn sm ${presenter ? '' : 'secondary'}`} onClick={() => setPresenter(!presenter)} title="Show talking points on each page">
-      <GraduationCap size={15} />Presenter notes{presenter ? ': on' : ''}
+      <GraduationCap size={15} /><span className="presenter-label">Presenter notes{presenter ? ': on' : ''}</span>
     </button>
   )
 }

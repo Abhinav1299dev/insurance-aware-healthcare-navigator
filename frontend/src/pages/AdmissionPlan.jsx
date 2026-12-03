@@ -58,7 +58,12 @@ export default function AdmissionPlan() {
       const c = await api('/api/claims', { method: 'POST', body: { recommendation_id: Number(id), hospital_id: hid } })
       notify(`Claim ${c.number} started. The hospital insurance desk has been notified.`)
       nav(`/claims/${c.id}`)
-    } catch (e) { notify(e.message, 'error') } finally { setStarting(false) }
+    } catch (e) {
+      // Already started for this admission: open that claim instead of only showing the error.
+      const num = e.message.match(/CL-\d{4}-\d{5}/)?.[0]
+      const mine = num && (await api('/api/claims').catch(() => [])).find(x => x.number === num)
+      if (mine) { notify(`Claim ${num} is already open for this admission.`); nav(`/claims/${mine.id}`) } else notify(e.message, 'error')
+    } finally { setStarting(false) }
   }
   if (err) return <Empty title="Could not build the plan">{err}</Empty>
   if (!r || !d) return <Loading />

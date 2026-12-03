@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react'
+import { createPortal } from 'react-dom'
 import QRCode from 'qrcode'
 import { HeartPulse, Printer, ShieldCheck } from 'lucide-react'
 import { api, fmtDate, inr } from '../api'
@@ -57,7 +58,7 @@ export default function HealthCard({ policyId }) {
   const { t } = useT()
   const [c, setC] = useState(null)
   useEffect(() => { if (policyId) api(`/api/policies/${policyId}/card`).then(setC).catch(() => setC(null)) }, [policyId])
-  const qr = useQr(c ? `${location.origin}/verify/${c.token}` : '')
+  const qr = useQr(c ? `${import.meta.env.VITE_PUBLIC_URL || location.origin}/verify/${c.token}` : '')
   if (!c) return null
   return (
     <div className="card">
@@ -65,7 +66,9 @@ export default function HealthCard({ policyId }) {
         <div><h2>{t('E-health card')}</h2><div className="muted small">{t('Show this at the hospital insurance desk')}</div></div>
         <button className="btn secondary sm no-print" onClick={printCard}><Printer size={14} />{t('Print card')}</button>
       </div>
-      <div className="card-body ecard-wrap print-area"><CardFace c={c} qr={qr} /></div>
+      <div className="card-body ecard-wrap"><CardFace c={c} qr={qr} /></div>
+      {/* A copy outside the app shell, shown only when "Print card" prints, so nothing else is printed. */}
+      {createPortal(<div className="print-copy print-area"><CardFace c={c} qr={qr} /></div>, document.body)}
     </div>
   )
 }

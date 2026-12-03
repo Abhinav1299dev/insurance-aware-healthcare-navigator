@@ -152,10 +152,12 @@ def act(cid: int, body: ActionIn, user: User = Depends(current_user), db: Sessio
     if user.role == "patient" and c.user_id != user.id:
         raise HTTPException(404, "Claim not found")
     limit = None
-    if body.action == "approve":
-        limit = svc.assess(db, c).get("payable")
-    elif body.action == "settle":
-        limit = svc.assess(db, c, c.final_bill).get("payable")
+    if body.action in ("approve", "settle"):
+        a = svc.assess(db, c, c.final_bill if body.action == "settle" else None)
+        if not a.get("available"):
+            # Without the rules-engine assessment there is no payable limit to check the amount against.
+            raise HTTPException(409, f"Cannot {body.action}: {a.get('reason', 'assessment unavailable')}")
+        limit = a["payable"]
     try:
         c.status = C.apply(
             c.status, body.action, user.role, note=body.note, amount=body.amount, limit=limit, documents=c.documents

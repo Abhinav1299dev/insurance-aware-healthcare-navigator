@@ -146,3 +146,6 @@ class HospitalOut(HospitalIn):
 class RoleUpdate(BaseModel):
     role: str = Field(pattern="^(patient|staff|insurer|admin)$")
     active: bool = True
+    # Organisation: the hospital of a desk user, the company of a claims officer. Kept if omitted.
+    hospital_id: str | None = Field(None, max_length=20)
+    insurer: str | None = Field(None, max_length=120)

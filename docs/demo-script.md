@@ -144,7 +144,7 @@ Sign out, click the **Admin** tile (platform overview with all claims), then ope
 
 ### 7. Engineering quality (1 min, in VS Code and GitHub)
 
-- **Testing sidebar** (beaker icon): run all backend tests and show the 121 green ticks.
+- **Testing sidebar** (beaker icon): run all backend tests and show the 132 green ticks.
 - Run and Debug → **Evaluation report**: precision, recall, decision accuracy and the retrieval comparison.
 - GitHub: the **Actions** tab (CI on every push: lint, tests, Docker build and smoke test), plus CodeQL
   scanning and `docs/adr` (design decision records).
@@ -162,7 +162,7 @@ Sign out, click the **Admin** tile (platform overview with all claims), then ope
 | Decisions in evaluation | 648 cases on the sample policies, accuracy 1.0, false reassurance 0 |
 | Ranker | LambdaRank, 6 features, 600 groups, nDCG@3 0.95 (synthetic labels) |
 | Most important ranking feature | Cashless (0.49), then affordability (0.21) |
-| Tests | 121 backend + 29 frontend |
+| Tests | 132 backend + 29 frontend |
 | Demo accounts | patient, staff (Riverside desk), claims (Suraksha officer), admin; passwords in `backend/.env.example` |
 | IRDAI limits (May 2024 circular) | Cashless decision 1 hour, discharge approval 3 hours |
 
@@ -225,6 +225,22 @@ resubmission after a query) starts its own clock.
 It holds only the policy number and an HMAC-SHA256 signature made with the server's secret key. Anyone can read it,
 but nobody can make a valid one for another policy without the key, and the verification page shows the minimum a
 hospital needs.
+
+**Why is Greenleaf ranked above Parvati, which is much cheaper?**
+The ranking is not "cheapest first". Greenleaf is NABH-accredited and does a high volume of knee replacements, and
+the SHAP bars on its "Why this hospital?" panel show those two features pushing it up; Parvati is not NABH-accredited,
+which pulls it down. A patient who only cares about cost has the "Lowest out-of-pocket" card at the top of the
+results (₹18,500 at Parvati) and can sort the list by cost. The recommendation and the cost estimate are kept
+separate on purpose: the ranker suggests, the rules engine decides the money.
+
+**Can a hospital desk or an insurer see everyone's claims?**
+No. A desk user is tied to one hospital and an insurer user to one insurance company; the server filters every claim
+query by that link, and an account without one sees nothing. The admin sets the link when changing a user's role.
+A policy that already has claims cannot be deleted, so the claim history is never lost.
+
+**What if two claims are made on the same policy?**
+Amounts already approved or settled on the policy's other claims are subtracted from the remaining sum insured, and
+the assessment says so, so an insurer cannot approve more than the cover left.
 
 **Limitations and future work?**
 Real policy data and annotation, real hospital tariffs, outcome labels for the ranker, more rule types (zone-based

@@ -77,3 +77,27 @@ def test_upload_during_decision_does_not_restart_the_clock():
     ]
     (s,) = C.slas(events)
     assert s.started == t0 + timedelta(minutes=5) and s.ended == t0 + timedelta(minutes=50)
+
+
+def test_cancel_before_a_decision_voids_the_clock():
+    t0 = datetime(2027, 1, 18, 9, 0, tzinfo=UTC)
+    events = [
+        (C.INTIMATED, t0),
+        (C.PREAUTH_SUBMITTED, t0 + timedelta(minutes=5)),
+        (C.CANCELLED, t0 + timedelta(minutes=20)),
+    ]
+    assert C.slas(events) == []
+
+
+def test_rupees_and_insurer_matching():
+    from app.engine.money import inr, same_insurer
+
+    assert (
+        inr(150000) == "₹1,50,000"
+        and inr(999) == "₹999"
+        and inr(12345678) == "₹1,23,45,678"
+        and inr(-5000) == "-₹5,000"
+    )
+    assert same_insurer("Suraksha General Insurance Co. Ltd.", "suraksha general insurance co ltd")
+    assert not same_insurer("Suraksha General Insurance", "Suraksha Health Ltd")
+    assert not same_insurer("", "")

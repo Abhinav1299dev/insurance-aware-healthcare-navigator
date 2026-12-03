@@ -25,6 +25,8 @@ export default function CommandPalette() {
   const [i, setI] = useState(0)
   const [extra, setExtra] = useState({ claims: [], hospitals: [] })
   const input = useRef(null)
+  const list = useRef(null)
+  const back = useRef(null)
 
   useEffect(() => {
     const key = (e) => {
@@ -37,7 +39,8 @@ export default function CommandPalette() {
     return () => { window.removeEventListener('keydown', key); window.removeEventListener('open-palette', show) }
   }, [])
   useEffect(() => {
-    if (!open) return
+    if (!open) { back.current?.focus?.(); return }
+    back.current = document.activeElement
     setQ(''); setI(0)
     setTimeout(() => input.current?.focus(), 0)
     Promise.all([api('/api/claims').catch(() => []), api('/api/hospitals').catch(() => [])])
@@ -56,6 +59,7 @@ export default function CommandPalette() {
     const words = q.toLowerCase().split(/\s+/).filter(Boolean)
     return words.length ? all.filter(x => words.every(w => `${x.label} ${x.hint || ''} ${x.group}`.toLowerCase().includes(w))) : all.filter(x => x.group !== 'Hospitals')
   }, [q, extra, user.role, t, nav, setLang, presenter, setPresenter, logout])
+  useEffect(() => { list.current?.querySelector('button.on')?.scrollIntoView({ block: 'nearest' }) }, [i, items])
 
   if (!open) return null
   const choose = (x) => { setOpen(false); x?.run() }
@@ -63,6 +67,7 @@ export default function CommandPalette() {
     if (e.key === 'ArrowDown') { e.preventDefault(); setI(v => Math.min(items.length - 1, v + 1)) }
     if (e.key === 'ArrowUp') { e.preventDefault(); setI(v => Math.max(0, v - 1)) }
     if (e.key === 'Enter') { e.preventDefault(); choose(items[i]) }
+    if (e.key === 'Tab') e.preventDefault() // keep focus in the search box while the palette is open
   }
   let last = ''
   return (
@@ -72,7 +77,7 @@ export default function CommandPalette() {
           <input ref={input} value={q} onChange={e => { setQ(e.target.value); setI(0) }} onKeyDown={onKey}
             placeholder="Search pages, claims, hospitals, settings…" aria-label="Search" />
           <kbd>Esc</kbd></div>
-        <ul className="palette-list">
+        <ul className="palette-list" ref={list}>
           {items.length === 0 && <li className="palette-empty">Nothing matches “{q}”</li>}
           {items.map((x, k) => {
             const head = x.group !== last ? x.group : null

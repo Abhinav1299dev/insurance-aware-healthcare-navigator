@@ -77,6 +77,17 @@ function Assessment({ a, role }) {
   )
 }
 
+const DONE = {
+  submit: 'Pre-authorisation sent. The insurer has 1 hour to decide.',
+  respond: 'Reply sent to the insurer. A new 1-hour clock has started.',
+  approve: 'Cashless approved. The patient and hospital desk have been notified.',
+  query: 'Query sent to the hospital desk.',
+  reject: 'Claim rejected. The patient and hospital desk have been notified.',
+  discharge: 'Final bill submitted. The insurer has 3 hours to settle.',
+  settle: 'Claim settled. Payment goes directly to the hospital.',
+  cancel: 'Claim cancelled.',
+}
+
 function Actions({ c, onDone }) {
   const { notify } = useApp()
   const [form, setForm] = useState(null)
@@ -92,7 +103,7 @@ function Actions({ c, onDone }) {
       const body = { action: form.action, note: form.note }
       if (form.needs_amount) body.amount = Number(form.amount)
       onDone(await api(`/api/claims/${c.id}/actions`, { method: 'POST', body }))
-      notify(`${form.label}: done`); setForm(null)
+      notify(DONE[form.action] || `${form.label}: done`); setForm(null)
     } catch (e) { notify(e.message, 'error') } finally { setBusy(false) }
   }
   const tone = (a) => (a === 'reject' || a === 'cancel' ? 'secondary danger-text' : a === 'query' ? 'secondary' : '')
@@ -103,12 +114,13 @@ function Actions({ c, onDone }) {
         {!form ? <div className="row wrap">{c.actions.map(a => <button key={a.action} className={`btn ${tone(a.action)}`} onClick={() => open(a)}>{a.label}</button>)}</div> : (
           <div className="stack">
             <b>{form.label}</b>
-            {form.needs_amount && <label className="field">{form.action === 'discharge' ? 'Final bill amount (INR)' : 'Amount (INR)'}
+            {form.needs_amount && <label className="field">{form.action === 'discharge' ? 'Final bill amount (₹)' : 'Amount (₹)'}
               <input className="input" type="number" min="1" value={form.amount} onChange={e => setForm({ ...form, amount: e.target.value })} />
               {(form.action === 'approve' || form.action === 'settle') && <span className="hint">Payable limit from the policy: {inr(c.assessment?.payable)}. Higher amounts are refused.</span>}</label>}
             <label className="field">{form.needs_note ? 'Note (required)' : 'Note (optional)'}
               <textarea className="input" rows={3} value={form.note} placeholder={form.action === 'query' ? 'What does the insurer need?' : form.action === 'reject' ? 'Reason, with the policy clause' : ''} onChange={e => setForm({ ...form, note: e.target.value })} /></label>
-            <div className="row"><button className="btn" disabled={busy || (form.needs_note && !form.note.trim())} onClick={send}>{busy ? <span className="spinner" /> : 'Confirm'}</button><button className="btn ghost" onClick={() => setForm(null)}>Cancel</button></div>
+            {form.action === 'approve' && c.assessment?.recommendation === 'reject' && <div className="banner warn small">The policy rules block this claim (payable ₹0). Raise a query or reject it with the clause instead.</div>}
+            <div className="row"><button className="btn" disabled={busy || (form.needs_note && !form.note.trim()) || (form.needs_amount && !(Number(form.amount) > 0))} onClick={send}>{busy ? <span className="spinner" /> : 'Confirm'}</button><button className="btn ghost" onClick={() => setForm(null)}>Cancel</button></div>
           </div>)}
       </div>
     </div>
@@ -159,7 +171,7 @@ function Documents({ c, onDone }) {
 function FileLink({ c, f }) {
   const Icon = f.content_type === 'application/pdf' ? FileText : Image
   return (
-    <a className="file-chip" href={`/api/claims/${c.id}/files/${f.id}`} target="_blank" rel="noopener noreferrer"
+    <a className="file-chip" href={`${import.meta.env.VITE_API_URL || ''}/api/claims/${c.id}/files/${f.id}`} target="_blank" rel="noopener noreferrer"
       title={`${f.filename} · ${(f.size / 1024).toFixed(0)} KB · uploaded by ${f.uploaded_by} on ${fmtTime(f.created_at)}`}>
       <Icon size={13} />{f.filename.length > 22 ? `${f.filename.slice(0, 20)}…` : f.filename}<Paperclip size={11} />
     </a>
@@ -173,14 +185,16 @@ export default function ClaimDetail() {
   const [err, setErr] = useState('')
   const [party, setParty] = useState(0)
   const prev = useRef(null)
-  const load = useCallback(() => api(`/api/claims/${id}`).then(setC).catch(e => setErr(e.message)), [id])
+  const load = useCallback(() => api(`/api/claims/${id}`).then((x) => { setC(x); setErr('') })
+    // A failed refresh keeps the last good copy on screen; only a failed first load shows the error.
+    .catch(e => setC(prev => { if (!prev) setErr(e.message); return prev })), [id])
   useEffect(() => { // celebrate when the claim becomes approved or settled while it is open on screen
     if (!c) return
     if (prev.current && prev.current !== c.status && ['approved', 'settled'].includes(c.status)) setParty(Date.now())
     prev.current = c.status
   }, [c])
   useEffect(() => { load() }, [load])
-  useEffect(() => { const t = setInterval(load, 15000); return () => clearInterval(t) }, [load]) // other parties act too
+  useEffect(() => { const t = setInterval(() => { if (!document.hidden) load() }, 15000); return () => clearInterval(t) }, [load]) // other parties act too
   if (err) return <Empty title="Claim not found">{err}</Empty>
   if (!c) return <Loading />
   const sla = c.sla[c.sla.length - 1]
@@ -241,7 +255,7 @@ export default function ClaimDetail() {
               <dt>Accident</dt><dd>{req.accident ? 'Yes' : 'No'}</dd>
               <dt>Intimated</dt><dd>{fmtTime(c.created_at)}</dd>
             </dl>
-            {c.recommendation_id && <Link className="small" to={`/results/${c.recommendation_id}`} style={{ display: 'inline-block', marginTop: 12 }}>Open the original recommendation</Link>}</div>
+            {c.recommendation_id && user.role !== 'insurer' && <Link className="small" to={`/results/${c.recommendation_id}`} style={{ display: 'inline-block', marginTop: 12 }}>Open the original recommendation</Link>}</div>
           </div>
           {c.sla.length > 0 && (
             <div className="card">

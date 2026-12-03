@@ -10,12 +10,13 @@ from __future__ import annotations
 
 from datetime import UTC, datetime
 
-from sqlalchemy import Select, or_, select
+from sqlalchemy import Select, false, func, select
 from sqlalchemy.orm import Session
 
 from app.engine import claims as C
 from app.engine import decision as D
 from app.engine.catalog import label
+from app.engine.money import inr
 from app.models import Claim, ClaimDocument, Hospital, Policy, User
 from app.services.recommend import (
     AREAS,
@@ -40,12 +41,27 @@ def visible(q: Select, user: User) -> Select:
     """Patients see their own claims, a hospital desk its hospital's, an insurer its company's."""
     if user.role == "patient":
         return q.where(Claim.user_id == user.id)
-    if user.role == "staff" and user.hospital_id:
-        return q.where(Claim.hospital_id == user.hospital_id)
-    if user.role == "insurer" and user.insurer:
-        first = user.insurer.split()[0]
-        return q.where(or_(Claim.insurer == user.insurer, Claim.insurer.like(f"{first}%")))
-    return q
+    if user.role == "staff":  # a desk without a hospital sees nothing
+        return q.where(Claim.hospital_id == user.hospital_id) if user.hospital_id else q.where(false())
+    if user.role == "insurer":  # exact company only (case ignored)
+        if not user.insurer:
+            return q.where(false())
+        return q.where(func.lower(func.trim(Claim.insurer)) == user.insurer.strip().lower())
+    if user.role == "admin":
+        return q
+    return q.where(false())
+
+
+def committed_elsewhere(db: Session, claim: Claim) -> float:
+    """Sum insured already promised to this policy's other claims (approved, billed or settled)."""
+    others = db.scalars(
+        select(Claim).where(
+            Claim.policy_id == claim.policy_id,
+            Claim.id != claim.id,
+            Claim.status.in_((C.APPROVED, C.FINAL_SUBMITTED, C.SETTLED)),
+        )
+    )
+    return float(sum((o.settled_amount if o.status == C.SETTLED else o.approved_amount) or 0 for o in others))
 
 
 def can_see(db: Session, claim: Claim, user: User) -> bool:
@@ -64,6 +80,8 @@ def assess(db: Session, claim: Claim, bill: float | None = None) -> dict:
         return {"available": False, "reason": "Policy or hospital package no longer available"}
     hospitals = list(db.scalars(select(Hospital)))
     cov = coverage_from_policy(p, hospitals)
+    used_elsewhere = committed_elsewhere(db, claim)
+    cov.si_used = int(cov.si_used + used_elsewhere)
     req = claim.request
     r = requirement(req)
     origin = AREAS.get(req.get("area") or "Kothrud", AREAS["Kothrud"])
@@ -78,7 +96,7 @@ def assess(db: Session, claim: Claim, bill: float | None = None) -> dict:
         flags.append(
             _flag(
                 "warn",
-                f"Room rent INR {eh.room_rent:,}/day is above the limit of INR {cov.room_limit:,.0f}: "
+                f"Room rent {inr(eh.room_rent)}/day is above the limit of {inr(cov.room_limit)}: "
                 f"room-linked charges paid at {est.proration_factor:.0%}",
                 cm.get("room"),
             )
@@ -87,18 +105,24 @@ def assess(db: Session, claim: Claim, bill: float | None = None) -> dict:
         flags.append(
             _flag(
                 "info",
-                f"Procedure sub-limit caps the admissible amount at INR {est.after_sub_limit:,.0f}",
+                f"Procedure sub-limit caps the admissible amount at {inr(est.after_sub_limit)}",
                 cm.get("sublimit"),
             )
         )
     if est.after_deductible < est.after_sub_limit - 0.5:
-        flags.append(_flag("info", f"Deductible of INR {cov.deductible:,} applied", cm.get("deductible")))
+        flags.append(_flag("info", f"Deductible of {inr(cov.deductible)} applied", cm.get("deductible")))
+    if used_elsewhere:
+        flags.append(
+            _flag(
+                "info", f"{inr(used_elsewhere)} of the sum insured is already committed to other claims", cm.get("si")
+            )
+        )
     if est.copay_applied:
         flags.append(_flag("info", f"Co-payment of {est.copay_applied:.0%} applies at age {r.age}", cm.get("copay")))
     shown = (claim.estimate or {}).get("claim")
     if bill is None and shown is not None and abs(shown - est.claim) > 0.5:
         flags.append(
-            _flag("warn", f"Payable amount changed since intimation (was INR {shown:,.0f}); policy or tariff updated")
+            _flag("warn", f"Payable amount changed since intimation (was {inr(shown)}); policy or tariff updated")
         )
     blocked = any(f["level"] == "block" for f in flags)
     return {

@@ -1,6 +1,7 @@
 import { NavLink, useLocation, useNavigate } from 'react-router-dom'
 import { Building2, FileCheck2, FileText, History, Inbox, LayoutDashboard, LogOut, Search, Shield, Stethoscope } from 'lucide-react'
-import { Command } from 'lucide-react'
+import { Menu, X } from 'lucide-react'
+import { useEffect, useState } from 'react'
 import { useApp } from '../context'
 import { PresenterToggle } from './Guide'
 import Bell from './Bell'
@@ -21,11 +22,15 @@ export default function Layout({ children }) {
   const { t } = useT()
   const nav = useNavigate()
   const loc = useLocation()
+  const [menu, setMenu] = useState(false)
+  useEffect(() => { setMenu(false) }, [loc.pathname])
   const role = user.role
   const ROLE_NAME = { patient: 'Patient', staff: 'Hospital desk', insurer: 'Claims officer', admin: 'Administrator' }
   return (
-    <div className="shell">
+    <div className={`shell ${menu ? 'menu-open' : ''}`}>
+      {menu && <div className="nav-backdrop" onClick={() => setMenu(false)} aria-hidden="true" />}
       <aside className="sidebar">
+        <button className="btn ghost sm nav-close" onClick={() => setMenu(false)} aria-label="Close menu"><X size={18} /></button>
         <Brand />
         <nav className="nav">
           <NavLink to="/" end><LayoutDashboard size={17} />{t(role === 'patient' ? 'Dashboard' : 'Home')}</NavLink>
@@ -39,7 +44,6 @@ export default function Layout({ children }) {
           {role === 'staff' && <>
             <NavLink to="/claims"><Inbox size={17} />{t('Insurance desk')}</NavLink>
             <NavLink to="/hospitals"><Building2 size={17} />{t('Tariffs and packages')}</NavLink>
-            <div className="section">{t('Operations')}</div><NavLink to="/admin"><Shield size={17} />{t('Hospital analytics')}</NavLink>
           </>}
           {role === 'insurer' && <>
             <NavLink to="/claims"><Inbox size={17} />{t('Claims queue')}</NavLink>
@@ -61,14 +65,15 @@ export default function Layout({ children }) {
       </aside>
       <div className="main">
         <header className="topbar">
+          <button className="btn ghost sm nav-toggle" onClick={() => setMenu(true)} aria-label="Open menu"><Menu size={20} /></button>
           <button className="search-trigger" onClick={() => window.dispatchEvent(new Event('open-palette'))} aria-label="Open command palette">
-            <Search size={15} /><span>Search pages, claims, hospitals…</span><kbd><Command size={11} />K</kbd>
+            <Search size={15} /><span>Search pages, claims, hospitals…</span><kbd>Ctrl K</kbd>
           </button>
           <div className="row">
-            <LangSelect />
+            {['patient', 'admin'].includes(role) && <LangSelect />}
             <PresenterToggle />
             <Bell />
-            <div style={{ textAlign: 'right' }}>
+            <div className="who" style={{ textAlign: 'right' }}>
               <div style={{ fontWeight: 600 }}>{user.name}</div>
               <div className="faint small">{t(ROLE_NAME[role] || role)}</div>
             </div>

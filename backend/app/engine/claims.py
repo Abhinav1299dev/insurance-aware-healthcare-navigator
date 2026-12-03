@@ -21,6 +21,8 @@ from __future__ import annotations
 from dataclasses import dataclass
 from datetime import datetime
 
+from app.engine.money import inr
+
 INTIMATED = "intimated"
 PREAUTH_SUBMITTED = "preauth_submitted"
 QUERY = "query"
@@ -116,7 +118,7 @@ def apply(
         if amount is None or amount <= 0:
             raise ClaimError("Enter an amount greater than zero")
         if limit is not None and action in ("approve", "settle") and amount > limit + 0.5:
-            raise ClaimError(f"Amount exceeds the payable limit of INR {limit:,.0f}")
+            raise ClaimError(f"Amount exceeds the payable limit of {inr(limit)}")
     if action == "submit":
         missing = [d for d in REQUIRED_DOCS if d not in (documents or [])]
         if missing:
@@ -159,6 +161,9 @@ def slas(events: list[tuple[str, datetime]]) -> list[Sla]:
         if status == prev:  # an event that did not change the status (e.g. a document upload)
             continue
         prev = status
+        if status == CANCELLED and out and out[-1].ended is None:
+            out.pop()  # withdrawn before the insurer decided: no decision to time
+            continue
         if out and out[-1].ended is None and status != out[-1].stage:
             out[-1].ended = ts
         if status == PREAUTH_SUBMITTED:
