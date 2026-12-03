@@ -1,7 +1,9 @@
-import { Fragment, useEffect, useMemo, useState } from "react"
+import { Fragment, useEffect, useMemo, useState } from 'react'
+import { Link } from 'react-router-dom'
 import { Building2, Pencil, Search, Star, X } from 'lucide-react'
 import { api, inr, titleCase } from '../api'
 import { useApp } from '../context'
+import Guide from '../components/Guide'
 import { Empty, HospitalMap, Loading } from '../components/ui'
 
 export default function Hospitals() {
@@ -26,6 +28,7 @@ export default function Hospitals() {
 
   return (
     <div className="stack gap16">
+      <Guide page="hospitals" />
       <div className="page-head"><div><h1>Hospitals</h1><p>Directory of hospitals with procedure packages, room tariffs and insurer tie-ups (demo data, Pune).</p></div></div>
       <div className="card card-pad row wrap">
         <div style={{ position: 'relative', flex: 1, minWidth: 220 }}><Search size={15} style={{ position: 'absolute', left: 12, top: 12, color: 'var(--faint)' }} />
@@ -53,7 +56,7 @@ export default function Hospitals() {
             <HospitalMap points={points} height={300} />
             {sel && (
               <div className="card">
-                <div className="card-head"><h3>{sel.name}</h3><button className="btn ghost sm" onClick={() => setSel(null)}><X size={15} /></button></div>
+                <div className="card-head"><h3>{sel.name}</h3><div className="row" style={{ gap: 6 }}><Link className="btn sm" to={`/hospitals/${sel.id}`}>Full profile</Link><button className="btn ghost sm" onClick={() => setSel(null)}><X size={15} /></button></div></div>
                 <div className="card-body stack">
                   <div className="small muted">{sel.area}, {sel.city} · {sel.phone}</div>
                   <div><div className="small" style={{ fontWeight: 600, marginBottom: 6 }}>Cashless tie-ups</div><div className="row wrap gap4">{sel.networks.length ? sel.networks.map(n => <span key={n} className="chip green">{n}</span>) : <span className="faint small">None</span>}</div></div>

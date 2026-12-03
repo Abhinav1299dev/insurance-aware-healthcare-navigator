@@ -14,12 +14,14 @@ explains each ranking with the policy clauses behind it.
 
 | Module | Implementation |
 |---|---|
-| M1 Users and requirements | Registration, JWT login, roles (patient, staff, admin), requirement form |
+| M1 Users and requirements | Registration, JWT login, roles (patient, hospital desk, insurer, admin), requirement form |
 | M2 Policy processing | PyMuPDF text layer, Tesseract OCR for scanned pages, clause segmentation, rule extractor + optional Claude structured extraction, per-field confidence and source clause, user corrections |
 | M3 Matching and cost | Eligibility rules (initial, specific and PED waiting periods, exclusions, network, sum insured) and the out-of-pocket estimator (room-rent proration, sub-limit, deductible, co-pay) |
 | M4 Clause retrieval | BM25 + dense (LSA offline, or MiniLM via fastembed), fused with reciprocal rank fusion (k = 60, top 4), procedure-synonym query expansion |
 | M5 Ranking and explanation | LightGBM LambdaRank with TreeSHAP contributions; grounded explanation composer; optional Claude rewrite accepted only if a validator confirms every cited clause and rupee figure |
 | M6 Platform | FastAPI, SQLAlchemy + Alembic (SQLite or PostgreSQL), httpOnly cookie sessions, audit log, request IDs and structured logs, React (Vite) frontend, Docker |
+| Claims workflow | Cashless claim state machine across patient, hospital desk and insurer; IRDAI turnaround clocks; rules-engine assessment that caps approvals; document uploads (magic-byte checked); in-app notifications; per-insurer and per-hospital analytics |
+| Patient extras | E-health card with an HMAC-signed QR code and a public verification page; English, Hindi and Marathi interface; Ctrl+K command palette |
 
 The ranker is trained on **synthetic utility-derived labels** until real outcome data exists, and the admin
 console says so. User feedback ("was this helpful?") is stored and used when an admin retrains the model.
@@ -43,14 +45,28 @@ backend/app/
   sample_data.py, seed.py  demo hospitals, policies and accounts
 backend/migrations/      Alembic schema migrations
 backend/evaluation/      gold annotations, metrics, retrieval ablation
-backend/tests/           81 backend tests
-frontend/src/            React app (pages/, components/), 22 Vitest tests
+backend/tests/           132 backend tests
+frontend/src/            React app (pages/, components/), 29 Vitest tests
 docs/adr/                architecture decision records
 ```
 
 See [CLAUDE.md](CLAUDE.md) for the design rules and [docs/adr](docs/adr/README.md) for why each design was chosen.
 
 ## Run locally
+
+### Windows (two commands)
+
+Needs Python 3.12 (`winget install --id Python.Python.3.12 --scope user`), Node 20+ and Git. From the
+repository folder in PowerShell:
+
+```powershell
+powershell -ExecutionPolicy Bypass -File scripts\setup.ps1   # once: packages, .env, frontend build
+powershell -ExecutionPolicy Bypass -File scripts\start.ps1   # every time: app at http://localhost:8000
+```
+
+Add `-Dev` to `start.ps1` for development (API auto-reload plus the Vite dev server at http://localhost:5173).
+
+### macOS / Linux
 
 Requires Python 3.12 and Node 20+. On macOS, LightGBM needs `brew install libomp`.
 
@@ -77,7 +93,8 @@ Open http://localhost:5173. Demo accounts (local seed only, set in `.env`):
 | Role | Email | Password |
 |---|---|---|
 | Patient | patient@navigator.local | Patient@12345 |
-| Staff | staff@navigator.local | Staff@12345 |
+| Hospital desk (Riverside) | staff@navigator.local | Staff@12345 |
+| Claims officer (Suraksha) | claims@navigator.local | Insurer@12345 |
 | Admin | admin@navigator.local | Admin@12345 |
 
 Interactive API docs: http://localhost:8000/docs
@@ -96,6 +113,15 @@ App at http://localhost:8000. Docker runs with `APP_ENV=production`, so it will 
 (32+ random characters), `POSTGRES_PASSWORD` and the three `SEED_*_PASSWORD` values (12+ characters) in your shell or
 a `.env` file next to `docker-compose.yml`. `ANTHROPIC_API_KEY` is optional. Generate a secret with
 `python -c "import secrets; print(secrets.token_urlsafe(48))"`.
+
+### Live deployment (Render, free plan)
+
+`render.yaml` describes the service. In the Render dashboard: **New → Blueprint**, connect this repository, enter
+the three `SEED_*_PASSWORD` values (12+ characters each; they are the passwords for the demo accounts) and,
+optionally, `ANTHROPIC_API_KEY`, then **Apply**. Render builds the Dockerfile and redeploys on every push to `main`.
+
+On the free plan the service sleeps after 15 minutes idle (the first visit then takes about a minute), and the
+database resets to the seeded demo data on each restart. Open the link a couple of minutes before presenting.
 
 ## Claude integration
 

@@ -14,7 +14,7 @@ from app.config import get_settings
 from app.db import get_db
 from app.models import User
 
-ROLES = ("patient", "staff", "admin")
+ROLES = ("patient", "staff", "insurer", "admin")
 _bearer = HTTPBearer(auto_error=False)
 
 

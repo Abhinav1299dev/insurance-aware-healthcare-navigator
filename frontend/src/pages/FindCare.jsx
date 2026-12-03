@@ -1,26 +1,28 @@
 import { useEffect, useState } from 'react'
-import { useNavigate } from 'react-router-dom'
+import { useNavigate, useSearchParams } from 'react-router-dom'
 import { ArrowRight, Info } from 'lucide-react'
 import { api } from '../api'
 import { useApp } from '../context'
 import { Empty, Loading } from '../components/ui'
+import Guide from '../components/Guide'
 
 const PEDS = ['diabetes', 'hypertension', 'asthma', 'thyroid', 'heart disease', 'arthritis']
 
 export default function FindCare() {
   const { user, meta, notify } = useApp()
   const nav = useNavigate()
+  const [params] = useSearchParams()
   const [policies, setPolicies] = useState(null)
   const [busy, setBusy] = useState(false)
   const d = new Date(); d.setDate(d.getDate() + 45)
   const [f, setF] = useState({
-    policy_id: '', procedure: 'knee_replacement', admission: d.toISOString().slice(0, 10), age: user.age || 40,
+    policy_id: '', procedure: params.get('procedure') || 'knee_replacement', admission: d.toISOString().slice(0, 10), age: user.age || 40,
     area: user.city === 'Pune' ? 'Kothrud' : 'Kothrud', room_category: 'twin', budget: 100000, declared_ped: [],
     ped_related: false, accident: false, max_distance_km: 25, nabh_only: false,
   })
   useEffect(() => {
-    api('/api/policies').then(ps => { const ok = ps.filter(p => p.status === 'processed'); setPolicies(ok); if (ok[0]) setF(x => ({ ...x, policy_id: ok.find(p => p.name.includes('Suraksha'))?.id || ok[0].id })) })
-  }, [])
+    api('/api/policies').then(ps => { const ok = ps.filter(p => p.status === 'processed'); setPolicies(ok); if (ok[0]) setF(x => ({ ...x, policy_id: ok.find(p => String(p.id) === params.get('policy'))?.id || ok.find(p => p.name.includes('Suraksha'))?.id || ok[0].id })) })
+  }, [params])
   if (!policies || !meta) return <Loading />
   if (!policies.length) return <Empty title="Upload a policy first">We need your policy to check coverage. <a href="/policies">Go to My policies</a></Empty>
 
@@ -34,6 +36,7 @@ export default function FindCare() {
 
   return (
     <div className="stack gap16" style={{ maxWidth: 920 }}>
+      <Guide page="find" />
       <div className="page-head"><div><h1>Find care</h1><p>Describe the treatment. We check your policy rules, estimate what you pay at each hospital and rank them.</p></div></div>
       <form onSubmit={submit} className="stack gap16">
         <div className="card">

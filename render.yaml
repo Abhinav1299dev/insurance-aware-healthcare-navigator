@@ -1,0 +1,41 @@
+# Render Blueprint: one web service built from the Dockerfile.
+# Deploy: Render dashboard → New → Blueprint → pick this repository.
+#
+# Free plan notes (fine for a demo):
+# - The service sleeps after 15 minutes without traffic; the next visit takes about a minute to wake it.
+# - The disk is temporary, so the SQLite database resets to the seeded demo data on every restart or deploy.
+#   For data that persists, add a Render PostgreSQL database and set DATABASE_URL to its connection string.
+services:
+  - type: web
+    name: carenavigator
+    runtime: docker
+    plan: free
+    region: singapore
+    branch: main
+    autoDeploy: true
+    healthCheckPath: /api/health/ready
+    envVars:
+      - key: APP_ENV
+        value: production
+      - key: PORT
+        value: "8000"
+      - key: DATABASE_URL
+        value: sqlite:////data/navigator.db
+      - key: JWT_SECRET
+        generateValue: true
+      # Render's proxy is the only way to reach the container, so trust its X-Forwarded-For.
+      - key: FORWARDED_ALLOW_IPS
+        value: "*"
+      # You choose these when creating the Blueprint (12+ characters each). They are the
+      # passwords for admin@navigator.local, staff@navigator.local, patient@navigator.local and claims@navigator.local.
+      - key: SEED_ADMIN_PASSWORD
+        sync: false
+      - key: SEED_STAFF_PASSWORD
+        sync: false
+      - key: SEED_PATIENT_PASSWORD
+        sync: false
+      - key: SEED_INSURER_PASSWORD
+        sync: false
+      # Optional: enables the Claude extraction and explanation steps.
+      - key: ANTHROPIC_API_KEY
+        sync: false

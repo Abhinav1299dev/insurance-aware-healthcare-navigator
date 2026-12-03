@@ -1,9 +1,11 @@
 import { useEffect, useMemo, useState } from 'react'
 import { Link, useParams } from 'react-router-dom'
-import { ArrowLeft, BadgeCheck, Ban, Building2, Info, MapPin, Star, Wallet } from 'lucide-react'
+import { ArrowLeft, BadgeCheck, Ban, Building2, ClipboardList, Columns3, Info, Lightbulb, MapPin, Star, Wallet, X } from 'lucide-react'
 import { api, fmtDate, inr, pct } from '../api'
 import { Empty, HospitalMap, Loading, Stat, Verdict } from '../components/ui'
 import Explain from '../components/Explain'
+import Guide from '../components/Guide'
+import Compare from '../components/Compare'
 
 const AREAS = {
   Kothrud: [18.5074, 73.8077], Baner: [18.559, 73.7868], Aundh: [18.558, 73.8075], Shivajinagar: [18.5308, 73.8475],
@@ -19,6 +21,9 @@ export default function Results() {
   const [sort, setSort] = useState('rank')
   const [open, setOpen] = useState(null)
   const [view, setView] = useState('list')
+  const [picked, setPicked] = useState([])
+  const [comparing, setComparing] = useState(false)
+  const pick = (hid) => setPicked(p => (p.includes(hid) ? p.filter(x => x !== hid) : p.length >= 3 ? p : [...p, hid]))
   useEffect(() => { api(`/api/recommendations/${id}`).then(setR).catch(e => setErr(e.message)) }, [id])
   const rows = useMemo(() => {
     if (!r) return []
@@ -37,6 +42,7 @@ export default function Results() {
   return (
     <div className="stack gap16">
       <Link to="/find" className="row small" style={{ gap: 6 }}><ArrowLeft size={15} />New search</Link>
+      <Guide page="results" />
       <div className="page-head">
         <div>
           <h1>{r.procedure_label}</h1>
@@ -83,7 +89,7 @@ export default function Results() {
             <div key={h.id} className="result">
               <div className={`rank ${h.rank === 1 ? 'top' : ''}`}>{h.rank}</div>
               <div className="stack gap8">
-                <div className="row wrap"><h3>{h.name}</h3><Verdict v={h.verdict} />{h.nabh && <span className="chip blue">NABH</span>}{!h.within_budget && <span className="chip amber">Over budget</span>}</div>
+                <div className="row wrap"><h3><Link to={`/hospitals/${h.id}`} className="hlink">{h.name}</Link></h3><Verdict v={h.verdict} />{h.nabh && <span className="chip blue">NABH</span>}{!h.within_budget && <span className="chip amber">Over budget</span>}</div>
                 <div className="row wrap small muted" style={{ gap: 14 }}>
                   <span className="row" style={{ gap: 4 }}><MapPin size={14} />{h.area} · {h.distance_km} km</span>
                   <span className="row" style={{ gap: 4 }}><Star size={14} />{h.rating.toFixed(1)}</span>
@@ -91,7 +97,12 @@ export default function Results() {
                   <span>Score {h.score.toFixed(3)}</span>
                 </div>
                 <p className="small" style={{ color: '#3a4459', maxWidth: 760 }}>{h.explanation.replace(/\s?\[[^\]]+\]/g, '').split(/(?<=\.)\s/).filter(s => /caps|co-payment|deductible|paid at|reimbursement|scores well|holds it back/.test(s)).slice(0, 3).join(' ')}</p>
-                <div><button className="btn secondary sm" onClick={() => setOpen(h.id)}><Info size={14} />Why this hospital?</button></div>
+                <RoomTip h={h} />
+                <div className="row wrap" style={{ gap: 8 }}>
+                  <button className="btn secondary sm" onClick={() => setOpen(h.id)}><Info size={14} />Why this hospital?</button>
+                  <Link className="btn secondary sm" to={`/results/${r.id}/plan/${h.id}`}><ClipboardList size={14} />Admission plan</Link>
+                  <label className={`check compare-pick ${picked.includes(h.id) ? 'on' : ''}`}><input type="checkbox" checked={picked.includes(h.id)} disabled={!picked.includes(h.id) && picked.length >= 3} onChange={() => pick(h.id)} />Compare</label>
+                </div>
               </div>
               <div className="oop">
                 <div className="muted small">You pay (est.)</div>
@@ -112,7 +123,26 @@ export default function Results() {
             <tr key={e.id}><td style={{ fontWeight: 500 }}>{e.name}</td><td className="muted">{e.reason}{e.clause && <> <span className="cite">{e.clause}</span></>}</td></tr>))}</tbody></table>
         </div>
       )}
+      {picked.length > 0 && (
+        <div className="compare-bar">
+          <span><b>{picked.length}</b> of 3 selected</span>
+          <span className="muted small">{r.results.filter(x => picked.includes(x.id)).map(x => x.name).join(' · ')}</span>
+          <button className="btn sm" disabled={picked.length < 2} onClick={() => setComparing(true)}><Columns3 size={14} />Compare</button>
+          <button className="btn ghost sm" onClick={() => setPicked([])} aria-label="Clear selection"><X size={15} /></button>
+        </div>
+      )}
+      {comparing && <Compare items={r.results.filter(x => picked.includes(x.id))} onClose={() => setComparing(false)} />}
       {open && <Explain rid={r.id} hid={open} onClose={() => setOpen(null)} />}
+    </div>
+  )
+}
+
+function RoomTip({ h }) {
+  const best = (h.room_options || []).filter(o => o.oop < h.cost.oop - 0.5).sort((a, b) => a.oop - b.oop)[0]
+  if (!best) return null
+  return (
+    <div className="room-tip small"><Lightbulb size={14} />
+      A {best.label.toLowerCase()} room ({inr(best.rent)}/day) would cut your share to {inr(best.oop)}: you save <b>{inr(h.cost.oop - best.oop)}</b>.
     </div>
   )
 }

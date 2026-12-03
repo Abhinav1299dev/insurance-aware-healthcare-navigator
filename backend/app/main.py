@@ -18,7 +18,7 @@ from app.config import get_settings
 from app.db import SessionLocal, init_db
 from app.models import AuditLog
 from app.observability import REQUEST_ID_HEADER, configure_logging, request_id_var, resolve_request_id
-from app.routers import admin, auth, policies, recommendations
+from app.routers import admin, auth, claims, notifications, policies, recommendations
 from app.security import decode_token, request_token
 from app.services.ranker import ranker
 
@@ -73,7 +73,7 @@ async def audit(request: Request, call_next):
                 d = decode_token(token)
                 uid, email = int(d["sub"]), d.get("email")
             except jwt.PyJWTError:
-                pass
+                uid = email = None  # invalid or expired token: record the call as anonymous
         action = ACTIONS.get((request.method, path), "")
         if not action:
             parts = [p for p in path.split("/")[2:] if p and not p.isdigit()]
@@ -163,7 +163,7 @@ async def request_context(request: Request, call_next):
     return response
 
 
-for r in (auth.router, policies.router, recommendations.router, admin.router):
+for r in (auth.router, policies.router, recommendations.router, claims.router, notifications.router, admin.router):
     app.include_router(r)
 
 
@@ -210,4 +210,7 @@ if DIST.exists():
 
     @app.get("/{full_path:path}", include_in_schema=False)
     def spa(full_path: str):
+        if full_path == "api" or full_path.startswith("api/"):
+            # An unknown API address is an error, not the web page.
+            return JSONResponse({"detail": "Not found"}, status_code=404)
         return FileResponse(spa_file(DIST, full_path))

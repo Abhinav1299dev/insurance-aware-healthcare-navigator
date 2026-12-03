@@ -1,6 +1,7 @@
 import { useEffect, useRef } from 'react'
 import L from 'leaflet'
 import { CheckCircle2, CircleAlert, XCircle } from 'lucide-react'
+import { CountUp } from './motion'
 
 export function Stat({ icon: Icon, label, value, sub, tone }) {
   return (
@@ -9,7 +10,7 @@ export function Stat({ icon: Icon, label, value, sub, tone }) {
         <div className="label">{label}</div>
         {Icon && <div className="icon-tile" style={tone ? { background: `var(--${tone}-50)`, color: `var(--${tone})` } : null}><Icon size={18} /></div>}
       </div>
-      <div className="value">{value}</div>
+      <div className="value"><CountUp value={value} /></div>
       {sub && <div className="sub">{sub}</div>}
     </div>
   )

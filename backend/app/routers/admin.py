@@ -9,6 +9,7 @@ from app.models import AuditLog, Feedback, Hospital, Policy, Recommendation, Use
 from app.schemas import HospitalIn, HospitalOut, RoleUpdate, UserOut
 from app.security import current_user, require_role
 from app.services import llm_status
+from app.services.hospital_profile import profile
 from app.services.ingest import ocr_available
 from app.services.ranker import FEATURES, ranker
 from app.services.recommend import AREAS
@@ -30,12 +31,22 @@ def meta():
         "ocr": ocr_available(),
         "ranker": ranker.kind,
         "dense_backend": s.dense_backend,
+        # The built-in demo passwords only work in development; elsewhere the login page hides them.
+        "demo_accounts": s.is_development,
     }
 
 
 @router.get("/hospitals", response_model=list[HospitalOut])
 def hospitals(user: User = Depends(current_user), db: Session = Depends(get_db)):
     return db.scalars(select(Hospital).order_by(Hospital.name)).all()
+
+
+@router.get("/hospitals/{hid}")
+def hospital_profile(hid: str, user: User = Depends(current_user), db: Session = Depends(get_db)):
+    h = db.get(Hospital, hid)
+    if not h:
+        raise HTTPException(404, "Hospital not found")
+    return profile(h)
 
 
 @router.put("/hospitals/{hid}", response_model=HospitalOut)
@@ -97,9 +108,27 @@ def set_role(uid: int, body: RoleUpdate, user: User = Depends(admin), db: Sessio
         raise HTTPException(404, "Not found")
     if u.id == user.id and (body.role != "admin" or not body.active):
         raise HTTPException(400, "You cannot demote or disable yourself")
+    hospital_id = body.hospital_id if body.hospital_id is not None else u.hospital_id
+    insurer = (body.insurer if body.insurer is not None else u.insurer or "").strip() or None
+    if body.role == "staff" and not (hospital_id and db.get(Hospital, hospital_id)):
+        raise HTTPException(422, "Choose the hospital this desk user works for")
+    if body.role == "insurer" and not insurer:
+        raise HTTPException(422, "Choose the insurance company this claims officer works for")
     u.role, u.active = body.role, body.active
+    u.hospital_id = hospital_id if body.role == "staff" else None
+    u.insurer = insurer if body.role == "insurer" else None
     db.commit()
     return u
+
+
+@router.get("/admin/organisations")
+def organisations(user: User = Depends(admin), db: Session = Depends(get_db)):
+    """Hospitals and insurance companies an admin can assign to desk users and claims officers."""
+    hospitals = db.scalars(select(Hospital).order_by(Hospital.name)).all()
+    names = {n for h in hospitals for n in (h.networks or [])}
+    names |= {p for p in db.scalars(select(Policy.insurer)) if p}
+    names |= {u for u in db.scalars(select(User.insurer)) if u}
+    return {"hospitals": [{"id": h.id, "name": h.name} for h in hospitals], "insurers": sorted(names)}
 
 
 @router.get("/admin/audit")

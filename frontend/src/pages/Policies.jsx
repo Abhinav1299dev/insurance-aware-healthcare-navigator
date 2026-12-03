@@ -3,6 +3,7 @@ import { useNavigate } from 'react-router-dom'
 import { FileText, Trash2, UploadCloud } from 'lucide-react'
 import { api, fmtDate, inr } from '../api'
 import { useApp } from '../context'
+import Guide from '../components/Guide'
 import { Empty, Loading } from '../components/ui'
 
 export default function Policies() {
@@ -34,6 +35,7 @@ export default function Policies() {
 
   return (
     <div className="stack gap16">
+      <Guide page="policies" />
       <div className="page-head"><div><h1>My policies</h1><p>Upload a policy wording PDF. We read it, split it into clauses and extract the coverage terms.</p></div></div>
       <div className={`dropzone ${over ? 'over' : ''}`} onClick={() => input.current?.click()}
         onDragOver={e => { e.preventDefault(); setOver(true) }} onDragLeave={() => setOver(false)}

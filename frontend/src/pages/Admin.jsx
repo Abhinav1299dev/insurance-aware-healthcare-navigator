@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react'
 import { Activity, Building2, FileText, Gauge, RefreshCw, ThumbsUp, Users } from 'lucide-react'
 import { api, fmtTime, titleCase } from '../api'
 import { useApp } from '../context'
+import Guide from '../components/Guide'
 import { Loading, Stat } from '../components/ui'
 
 const FEATURE_LABEL = { cashless: 'Cashless network', affordability: 'Affordability', proximity: 'Distance', nabh: 'NABH', volume: 'Specialty volume', rating: 'Rating' }
@@ -13,19 +14,24 @@ export default function Admin() {
   const [stats, setStats] = useState(null)
   const [rk, setRk] = useState(null)
   const [users, setUsers] = useState(null)
+  const [orgs, setOrgs] = useState({ hospitals: [], insurers: [] })
   const [audit, setAudit] = useState(null)
   const [busy, setBusy] = useState(false)
   useEffect(() => {
     api('/api/admin/stats').then(setStats); api('/api/admin/ranker').then(setRk)
-    if (isAdmin) { api('/api/admin/users').then(setUsers); api('/api/admin/audit?limit=200').then(setAudit) }
+    if (isAdmin) { api('/api/admin/users').then(setUsers); api('/api/admin/organisations').then(setOrgs).catch(() => {}); api('/api/admin/audit?limit=200').then(setAudit) }
   }, [isAdmin])
   const retrain = async () => {
     setBusy(true)
     try { const m = await api('/api/admin/ranker/retrain', { method: 'POST' }); setRk(await api('/api/admin/ranker')); notify(`Retrained: nDCG@3 ${m.valid_ndcg_at_3} with ${m.feedback_rows} feedback rows`) }
     catch (e) { notify(e.message, 'error') } finally { setBusy(false) }
   }
-  const setRole = async (u, role, active) => {
-    try { const r = await api(`/api/admin/users/${u.id}`, { method: 'PATCH', body: { role, active } }); setUsers(users.map(x => (x.id === u.id ? r : x))); notify('User updated') }
+  // A desk user needs a hospital and a claims officer an insurer; they see only that organisation's claims.
+  const setRole = async (u, role, active, org = {}) => {
+    const body = { role, active, ...org }
+    if (role === 'staff' && !org.hospital_id && !u.hospital_id) body.hospital_id = orgs.hospitals[0]?.id
+    if (role === 'insurer' && !org.insurer && !u.insurer) body.insurer = orgs.insurers[0]
+    try { const r = await api(`/api/admin/users/${u.id}`, { method: 'PATCH', body }); setUsers(users.map(x => (x.id === u.id ? r : x))); notify('User updated') }
     catch (e) { notify(e.message, 'error') }
   }
   if (!stats) return <Loading />
@@ -34,6 +40,7 @@ export default function Admin() {
 
   return (
     <div className="stack gap16">
+      <Guide page="admin" />
       <div className="page-head"><div><h1>Admin console</h1><p>System health, the ranking model, users and the audit trail.</p></div></div>
       <div className="tabs">{tabs.map(([k, l]) => <button key={k} className={tab === k ? 'on' : ''} onClick={() => setTab(k)}>{l}</button>)}</div>
 
@@ -78,10 +85,13 @@ export default function Admin() {
 
       {tab === 'users' && (users ? (
         <div className="card"><table className="table">
-          <thead><tr><th>Name</th><th>Email</th><th>Role</th><th>Status</th><th>Joined</th></tr></thead>
+          <thead><tr><th>Name</th><th>Email</th><th>Role</th><th>Organisation</th><th>Status</th><th>Joined</th></tr></thead>
           <tbody>{users.map(u => (
             <tr key={u.id}><td style={{ fontWeight: 600 }}>{u.name}</td><td className="muted">{u.email}</td>
-              <td><select className="input" style={{ height: 32, width: 120 }} value={u.role} disabled={u.id === user.id} onChange={e => setRole(u, e.target.value, u.active)}>{['patient', 'staff', 'admin'].map(r => <option key={r}>{r}</option>)}</select></td>
+              <td><select className="input" style={{ height: 32, width: 120 }} value={u.role} disabled={u.id === user.id} onChange={e => setRole(u, e.target.value, u.active)}>{['patient', 'staff', 'insurer', 'admin'].map(r => <option key={r}>{r}</option>)}</select></td>
+              <td>{u.role === 'staff' ? <select className="input" style={{ height: 32, width: 210 }} aria-label="Hospital" value={u.hospital_id || ''} onChange={e => setRole(u, u.role, u.active, { hospital_id: e.target.value })}>{orgs.hospitals.map(h => <option key={h.id} value={h.id}>{h.name}</option>)}</select>
+                : u.role === 'insurer' ? <select className="input" style={{ height: 32, width: 210 }} aria-label="Insurance company" value={u.insurer || ''} onChange={e => setRole(u, u.role, u.active, { insurer: e.target.value })}>{orgs.insurers.map(n => <option key={n}>{n}</option>)}</select>
+                : <span className="faint small">—</span>}</td>
               <td><label className="check"><input type="checkbox" checked={u.active} disabled={u.id === user.id} onChange={e => setRole(u, u.role, e.target.checked)} />{u.active ? 'Active' : 'Disabled'}</label></td>
               <td className="muted">{fmtTime(u.created_at)}</td></tr>))}</tbody></table></div>) : <Loading />)}
 
