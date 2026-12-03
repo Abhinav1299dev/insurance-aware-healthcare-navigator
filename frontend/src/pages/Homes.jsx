@@ -17,6 +17,27 @@ function useStats() {
   return [s, list]
 }
 
+/** The same KPIs split by counterparty: insurers for a hospital desk, hospitals for an insurer. */
+function Breakdown({ rows, title, who }) {
+  if (!rows?.length) return null
+  return (
+    <div className="card">
+      <div className="card-head"><div><h2>{title}</h2><div className="muted small">Claims, decision speed and money, per {who}</div></div></div>
+      <div className="table-wrap"><table className="table">
+        <thead><tr><th>{who[0].toUpperCase() + who.slice(1)}</th><th className="num">Claims</th><th className="num">Open</th><th className="num">Avg decision</th><th className="num">Within IRDAI</th><th className="num">Approval rate</th><th className="num">Pre-authorised</th><th className="num">Settled</th></tr></thead>
+        <tbody>{rows.map(r => (
+          <tr key={r.name}>
+            <td style={{ fontWeight: 600 }}>{r.name}</td><td className="num">{r.total}</td><td className="num">{r.open}</td>
+            <td className="num">{r.avg_preauth_minutes != null ? `${r.avg_preauth_minutes} min` : '—'}</td>
+            <td className="num">{r.sla_met_pct != null ? <span className={`chip ${r.sla_met_pct >= 90 ? 'green' : r.sla_met_pct >= 60 ? 'amber' : 'red'}`}>{r.sla_met_pct}%</span> : '—'}</td>
+            <td className="num">{r.approval_rate != null ? `${r.approval_rate}%` : '—'}</td>
+            <td className="num">{inr(r.approved_total)}</td><td className="num">{inr(r.settled_total)}</td>
+          </tr>))}</tbody>
+      </table></div>
+    </div>
+  )
+}
+
 function Funnel({ s }) {
   const b = s?.by_status || {}
   const stages = [['Intimated', b.intimated], ['Pre-auth sent', b.preauth_submitted], ['Query', b.query], ['Approved', b.approved], ['Final bill', b.final_submitted], ['Settled', b.settled], ['Rejected', b.rejected]]
@@ -55,6 +76,7 @@ export function DeskHome() {
           <ClaimTable rows={todo.slice(0, 8)} role="staff" empty="No admissions waiting. New intimations from patients appear here." /></div>
         <div className="stack gap16"><RoleCard role="staff" /><Funnel s={s} /></div>
       </div>
+      <Breakdown rows={s.by_insurer} title="Performance by insurer" who="insurer" />
     </div>
   )
 }
@@ -76,13 +98,14 @@ export function InsurerHome() {
         <Stat icon={Inbox} label="Awaiting your decision" value={s.awaiting_insurer} sub="Oldest first in the queue" tone="amber" />
         <Stat icon={Timer} label="Avg cashless decision" value={s.avg_preauth_minutes != null ? `${s.avg_preauth_minutes} min` : '—'} sub="IRDAI limit: 60 minutes" />
         <Stat icon={Gauge} label="Within IRDAI limits" value={s.sla_met_pct != null ? `${s.sla_met_pct}%` : '—'} sub="Of all decisions taken" tone="green" />
-        <Stat icon={BadgeIndianRupee} label="Settled" value={inr(s.settled_total)} sub={`${inr(s.approved_total)} pre-authorised`} tone="green" />
+        <Stat icon={BadgeIndianRupee} label="Settled" value={inr(s.settled_total)} sub={`${inr(s.approved_total)} pre-authorised · ${s.approval_rate != null ? `${s.approval_rate}% approved` : 'no decisions yet'}`} tone="green" />
       </div>
       <div className="split">
         <div className="card"><div className="card-head"><h2>Decision queue</h2><Link to="/claims" className="small">All claims</Link></div>
           <ClaimTable rows={queue.slice(0, 8)} role="insurer" empty="Queue is clear. Pre-authorisations sent by hospital desks appear here." /></div>
         <div className="stack gap16"><RoleCard role="insurer" /><Funnel s={s} /></div>
       </div>
+      <Breakdown rows={s.by_hospital} title="Network hospital performance" who="hospital" />
     </div>
   )
 }
@@ -110,6 +133,7 @@ export function AdminHome() {
           <ClaimTable rows={list.filter(open).slice(0, 8)} role="admin" empty="No open claims." /></div>
         <div className="stack gap16"><RoleCard role="admin" /><Funnel s={s} /></div>
       </div>
+      <div className="split"><Breakdown rows={s.by_insurer} title="By insurer" who="insurer" /><Breakdown rows={s.by_hospital} title="By hospital" who="hospital" /></div>
     </div>
   )
 }

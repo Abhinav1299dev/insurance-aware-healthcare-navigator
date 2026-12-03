@@ -4,6 +4,7 @@ import {
   Scale, ShieldCheck, Sparkles, Stethoscope, UserRound,
 } from 'lucide-react'
 import { useApp } from '../context'
+import { LangSelect, useT } from '../i18n'
 
 const STEPS = [
   [FileSearch, 'Upload your policy', 'We read the PDF, even scanned pages, and pull out sum insured, room limits, co-pay, waiting periods and exclusions.'],
@@ -20,6 +21,7 @@ const AUDIENCES = [
 
 export default function Welcome() {
   const { user } = useApp()
+  const { t } = useT()
   if (user) return <Navigate to="/" replace />
   return (
     <div className="landing">
@@ -29,21 +31,22 @@ export default function Welcome() {
           <b style={{ fontSize: 16 }}>CareNavigator</b>
         </div>
         <div className="row">
-          <Link to="/login" className="btn ghost">Sign in</Link>
-          <Link to="/register" className="btn">Create free account</Link>
+          <LangSelect />
+          <Link to="/login" className="btn ghost">{t('Sign in')}</Link>
+          <Link to="/register" className="btn">{t('Create free account')}</Link>
         </div>
       </header>
 
       <section className="hero">
         <div className="hero-copy">
-          <span className="chip blue"><Sparkles size={13} />Explainable AI for health insurance</span>
-          <h1>Know what you will pay <span>before</span> you are admitted.</h1>
+          <span className="chip blue"><Sparkles size={13} />{t('Explainable AI for health insurance')}</span>
+          <h1>{t('Know what you will pay')} <span>{t('before')}</span> {t('you are admitted.')}</h1>
           <p>Health policies hide the real cost in room-rent limits, sub-limits, co-payments and waiting periods.
             CareNavigator reads your policy, checks every rule, and ranks hospitals near you by what you will
             actually pay, with the clause behind every answer.</p>
           <div className="row wrap" style={{ marginTop: 26 }}>
-            <Link to="/login" className="btn lg">Start planning<ArrowRight size={16} /></Link>
-            <a href="#how" className="btn lg secondary">How it works</a>
+            <Link to="/login" className="btn lg">{t('Start planning')}<ArrowRight size={16} /></Link>
+            <a href="#how" className="btn lg secondary">{t('How it works')}</a>
           </div>
           <div className="hero-trust">
             <span><BadgeCheck size={15} />Rules decide coverage, not guesswork</span>

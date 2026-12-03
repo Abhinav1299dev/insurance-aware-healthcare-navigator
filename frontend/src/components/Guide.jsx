@@ -11,6 +11,8 @@ export const NOTES = {
       'One screen for the patient: cover at a glance, recent searches and what each treatment costs.',
       '"When is each treatment covered?" counts down waiting periods using the same rules engine as the ranking.',
       'All figures come from the policy the patient uploaded, not from fixed text.',
+      'The e-health card carries a QR code signed with the server key (HMAC): the hospital desk scans it to verify cover.',
+      'The bell shows live claim updates; the language menu switches the patient screens to Hindi or Marathi.',
     ],
   },
   find: {

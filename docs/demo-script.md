@@ -109,6 +109,21 @@ Sign out, click **Claims officer**. Open the claim:
 Try **Approve** with ₹2,00,000: the server refuses (above the payable limit). Approve ₹1,35,000 with a note. The
 clock shows the decision time against the one-hour limit; the home page shows average decision time and SLA %.
 
+### 4c. The extras that make it feel real (1 min)
+
+- **Bell** (top bar): every step notifies the other parties. After the patient starts a claim, the desk's bell shows
+  it; after the officer approves, the patient's does.
+- **Documents**: on the claim, **Upload** next to a checklist item attaches a PDF, JPG or PNG (up to 10 MB). The
+  server checks the file's first bytes, not its name, and ticks that checklist item.
+- **E-health card** (patient dashboard, or a policy's *E-health card* tab): scan the QR code with a phone. The public
+  page confirms the card is genuine (HMAC signature with the server key) and shows only what a hospital needs, with
+  the surname reduced to an initial. Edit one character of the link and it fails.
+- **Language**: switch the top-bar menu to हिन्दी or मराठी; the patient screens follow. Policy clauses and rupee
+  figures are never translated, so citations stay exact.
+- **Ctrl+K**: a command palette to jump to any page, claim or hospital in two keystrokes.
+- **Analytics**: the desk sees performance per insurer; the officer sees it per hospital (decision time, IRDAI %,
+  approval rate, money). Settle a claim with it open and watch the confetti.
+
 ### 5. When the answer is "no": safety (1 min)
 
 **Find care**, change the policy to **Arogya Shield Silver**, then **Rank hospitals**.
@@ -129,7 +144,7 @@ Sign out, click the **Admin** tile (platform overview with all claims), then ope
 
 ### 7. Engineering quality (1 min, in VS Code and GitHub)
 
-- **Testing sidebar** (beaker icon): run all backend tests and show the 118 green ticks.
+- **Testing sidebar** (beaker icon): run all backend tests and show the 121 green ticks.
 - Run and Debug → **Evaluation report**: precision, recall, decision accuracy and the retrieval comparison.
 - GitHub: the **Actions** tab (CI on every push: lint, tests, Docker build and smoke test), plus CodeQL
   scanning and `docs/adr` (design decision records).
@@ -147,7 +162,7 @@ Sign out, click the **Admin** tile (platform overview with all claims), then ope
 | Decisions in evaluation | 648 cases on the sample policies, accuracy 1.0, false reassurance 0 |
 | Ranker | LambdaRank, 6 features, 600 groups, nDCG@3 0.95 (synthetic labels) |
 | Most important ranking feature | Cashless (0.49), then affordability (0.21) |
-| Tests | 118 backend + 23 frontend |
+| Tests | 121 backend + 29 frontend |
 | Demo accounts | patient, staff (Riverside desk), claims (Suraksha officer), admin; passwords in `backend/.env.example` |
 | IRDAI limits (May 2024 circular) | Cashless decision 1 hour, discharge approval 3 hours |
 
@@ -205,6 +220,11 @@ an approval above the payable amount the rules engine computes, and every step i
 The limits come from the IRDAI Master Circular on Health Insurance Business (29 May 2024): a cashless request must
 be decided within one hour and discharge approved within three hours. Each pre-authorisation (including a
 resubmission after a query) starts its own clock.
+
+**Is the QR code on the e-health card safe?**
+It holds only the policy number and an HMAC-SHA256 signature made with the server's secret key. Anyone can read it,
+but nobody can make a valid one for another policy without the key, and the verification page shows the minimum a
+hospital needs.
 
 **Limitations and future work?**
 Real policy data and annotation, real hospital tariffs, outcome labels for the ranker, more rule types (zone-based

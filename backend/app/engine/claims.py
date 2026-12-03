@@ -154,7 +154,11 @@ def slas(events: list[tuple[str, datetime]]) -> list[Sla]:
     one-hour clock that the insurer's next decision stops; a final bill starts a
     three-hour clock that settlement stops."""
     out: list[Sla] = []
+    prev = None
     for status, ts in events:
+        if status == prev:  # an event that did not change the status (e.g. a document upload)
+            continue
+        prev = status
         if out and out[-1].ended is None and status != out[-1].stage:
             out[-1].ended = ts
         if status == PREAUTH_SUBMITTED:

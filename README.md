@@ -14,12 +14,14 @@ explains each ranking with the policy clauses behind it.
 
 | Module | Implementation |
 |---|---|
-| M1 Users and requirements | Registration, JWT login, roles (patient, staff, admin), requirement form |
+| M1 Users and requirements | Registration, JWT login, roles (patient, hospital desk, insurer, admin), requirement form |
 | M2 Policy processing | PyMuPDF text layer, Tesseract OCR for scanned pages, clause segmentation, rule extractor + optional Claude structured extraction, per-field confidence and source clause, user corrections |
 | M3 Matching and cost | Eligibility rules (initial, specific and PED waiting periods, exclusions, network, sum insured) and the out-of-pocket estimator (room-rent proration, sub-limit, deductible, co-pay) |
 | M4 Clause retrieval | BM25 + dense (LSA offline, or MiniLM via fastembed), fused with reciprocal rank fusion (k = 60, top 4), procedure-synonym query expansion |
 | M5 Ranking and explanation | LightGBM LambdaRank with TreeSHAP contributions; grounded explanation composer; optional Claude rewrite accepted only if a validator confirms every cited clause and rupee figure |
 | M6 Platform | FastAPI, SQLAlchemy + Alembic (SQLite or PostgreSQL), httpOnly cookie sessions, audit log, request IDs and structured logs, React (Vite) frontend, Docker |
+| Claims workflow | Cashless claim state machine across patient, hospital desk and insurer; IRDAI turnaround clocks; rules-engine assessment that caps approvals; document uploads (magic-byte checked); in-app notifications; per-insurer and per-hospital analytics |
+| Patient extras | E-health card with an HMAC-signed QR code and a public verification page; English, Hindi and Marathi interface; Ctrl+K command palette |
 
 The ranker is trained on **synthetic utility-derived labels** until real outcome data exists, and the admin
 console says so. User feedback ("was this helpful?") is stored and used when an admin retrains the model.

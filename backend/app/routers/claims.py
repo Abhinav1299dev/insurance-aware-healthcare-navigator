@@ -1,16 +1,24 @@
-from fastapi import APIRouter, Depends, HTTPException
+import uuid
+
+from fastapi import APIRouter, Depends, File, Form, HTTPException, UploadFile
+from fastapi.responses import FileResponse
 from pydantic import BaseModel, Field
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
+from app.config import get_settings
 from app.db import get_db
 from app.engine import claims as C
-from app.models import Claim, ClaimEvent, Hospital, Policy, Recommendation, User
+from app.models import Claim, ClaimDocument, ClaimEvent, Hospital, Policy, Recommendation, User
 from app.security import current_user, require_role
 from app.services import claims as svc
+from app.services import notify
 
 router = APIRouter(prefix="/api/claims", tags=["claims"])
 desk_or_insurer = require_role("staff", "insurer", "admin")
+MAX_FILE = 10 * 1024 * 1024
+# Accepted uploads, recognised by their first bytes (the declared content type is not trusted).
+MAGIC = {b"%PDF": ("pdf", "application/pdf"), b"\x89PNG": ("png", "image/png"), b"\xff\xd8\xff": ("jpg", "image/jpeg")}
 
 
 class ClaimIn(BaseModel):
@@ -92,6 +100,7 @@ def intimate(body: ClaimIn, user: User = Depends(current_user), db: Session = De
     db.flush()
     c.number = f"CL-{c.created_at.year}-{c.id:05d}"
     _event(c, user, "intimate", f"Planned admission on {r.request['admission']} at {h.name}", item["cost"]["claim"])
+    notify.claim_event(db, c, "intimate", user)
     db.commit()
     return svc.view(db, c, user)
 
@@ -108,7 +117,13 @@ def list_claims(status: str | None = None, user: User = Depends(current_user), d
 
 @router.get("/stats")
 def claim_stats(user: User = Depends(desk_or_insurer), db: Session = Depends(get_db)):
-    return svc.stats(list(db.scalars(svc.visible(select(Claim), user))))
+    claims = list(db.scalars(svc.visible(select(Claim), user)))
+    out = svc.stats(claims)
+    if user.role in ("staff", "admin"):
+        out["by_insurer"] = svc.breakdown(claims, lambda c: c.insurer or "Unknown")
+    if user.role in ("insurer", "admin"):
+        out["by_hospital"] = svc.breakdown(claims, lambda c: c.hospital_name)
+    return out
 
 
 @router.get("/{cid}")
@@ -154,5 +169,68 @@ def act(cid: int, body: ActionIn, user: User = Depends(current_user), db: Sessio
     elif body.action == "settle":
         c.settled_amount = body.amount
     _event(c, user, body.action, body.note.strip(), body.amount)
+    notify.claim_event(db, c, body.action, user, body.note.strip(), body.amount)
     db.commit()
     return svc.view(db, c, user)
+
+
+@router.post("/{cid}/files", status_code=201)
+async def upload_file(
+    cid: int,
+    kind: str = Form(..., max_length=120),
+    file: UploadFile = File(...),
+    user: User = Depends(current_user),
+    db: Session = Depends(get_db),
+):
+    """Attach a document (PDF, JPG or PNG, up to 10 MB). The patient or the hospital desk uploads; the insurer reads."""
+    c = _get(db, cid, user)
+    if user.role == "insurer":
+        raise HTTPException(403, "Documents are uploaded by the patient or the hospital desk")
+    if c.status not in C.OPEN:
+        raise HTTPException(409, "This claim is closed")
+    known = list(C.REQUIRED_DOCS) + list(C.OPTIONAL_DOCS) + ["Other"]
+    if kind not in known:
+        raise HTTPException(422, "Unknown document type")
+    data = await file.read(MAX_FILE + 1)
+    if len(data) > MAX_FILE:
+        raise HTTPException(413, "File larger than 10 MB")
+    match = next((v for m, v in MAGIC.items() if data.startswith(m)), None)
+    if match is None:
+        raise HTTPException(415, "Upload a PDF, JPG or PNG file")
+    ext, ctype = match
+    folder = get_settings().upload_dir / "claims" / str(c.id)
+    folder.mkdir(parents=True, exist_ok=True)
+    stored = f"{uuid.uuid4().hex}.{ext}"
+    (folder / stored).write_bytes(data)
+    name = (file.filename or f"document.{ext}").replace("\\", "/").rsplit("/", 1)[-1][:200]
+    db.add(
+        ClaimDocument(
+            claim_id=c.id,
+            kind=kind,
+            filename=name,
+            content_type=ctype,
+            size=len(data),
+            stored_as=stored,
+            uploaded_by=user.name,
+            uploaded_role=user.role,
+        )
+    )
+    # A file for a checklist item counts as holding that document (before the pre-authorisation is sent).
+    if kind in known[:-1] and c.status in (C.INTIMATED, C.QUERY) and kind not in (c.documents or []):
+        c.documents = [*(c.documents or []), kind]
+    _event(c, user, "document", f"{kind}: {name}")
+    notify.claim_event(db, c, "document", user, f"{kind} ({name})")
+    db.commit()
+    return svc.view(db, c, user)
+
+
+@router.get("/{cid}/files/{fid}")
+def download_file(cid: int, fid: int, user: User = Depends(current_user), db: Session = Depends(get_db)):
+    c = _get(db, cid, user)
+    d = db.get(ClaimDocument, fid)
+    if d is None or d.claim_id != c.id:
+        raise HTTPException(404, "File not found")
+    path = get_settings().upload_dir / "claims" / str(c.id) / d.stored_as
+    if not path.exists():
+        raise HTTPException(404, "File not found")
+    return FileResponse(path, media_type=d.content_type, filename=d.filename, content_disposition_type="inline")

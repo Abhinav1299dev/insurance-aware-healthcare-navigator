@@ -12,8 +12,8 @@ from app.engine.planner import cover_timeline
 from app.models import Feedback, Policy, Recommendation, User
 from app.schemas import CoverageUpdate, PolicyDetail, PolicyOut
 from app.security import current_user
+from app.services import ecard, retrieval
 from app.services import policies as svc
-from app.services import retrieval
 from app.services.recommend import coverage_from_policy
 
 router = APIRouter(prefix="/api/policies", tags=["policies"])
@@ -129,3 +129,12 @@ def timeline(pid: int, user: User = Depends(current_user), db: Session = Depends
     if p.status != "processed":
         raise HTTPException(409, "Policy has not been processed")
     return cover_timeline(coverage_from_policy(p, []), date.today())
+
+
+@router.get("/{pid}/card")
+def health_card(pid: int, user: User = Depends(current_user), db: Session = Depends(get_db)):
+    """The policyholder's e-health card; its QR code links to the public verification page."""
+    p = _own(db, pid, user)
+    if p.status != "processed":
+        raise HTTPException(409, "Policy has not been processed")
+    return ecard.card(p, db.get(User, p.owner_id))

@@ -6,6 +6,7 @@ import { useApp } from '../context'
 import { Confidence, Loading } from '../components/ui'
 import Guide from '../components/Guide'
 import CoverTimeline from '../components/CoverTimeline'
+import HealthCard from '../components/HealthCard'
 
 const FIELDS = [
   ['insurer', 'Insurer', 'text'], ['plan_name', 'Plan name', 'text'], ['policy_start', 'Cover start date', 'date'],
@@ -87,8 +88,10 @@ export default function PolicyDetail() {
       {p.error && <div className="banner danger">{p.error}</div>}
 
       <div className="tabs">
-        {[['coverage', 'Extracted coverage'], ['timeline', 'When am I covered?'], ['clauses', 'Clauses'], ['ask', 'Ask your policy']].map(([k, l]) => <button key={k} className={tab === k ? 'on' : ''} onClick={() => setTab(k)}>{l}</button>)}
+        {[['coverage', 'Extracted coverage'], ['timeline', 'When am I covered?'], ['card', 'E-health card'], ['clauses', 'Clauses'], ['ask', 'Ask your policy']].map(([k, l]) => <button key={k} className={tab === k ? 'on' : ''} onClick={() => setTab(k)}>{l}</button>)}
       </div>
+
+      {tab === 'card' && (p.status === 'processed' ? <HealthCard policyId={p.id} /> : <div className="card card-pad muted">Process the policy first.</div>)}
 
       {tab === 'timeline' && (
         <div className="card">

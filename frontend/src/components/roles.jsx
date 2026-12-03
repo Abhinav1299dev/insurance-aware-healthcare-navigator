@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react'
 import { CheckCircle2, Clock, Timer } from 'lucide-react'
+import { useT } from '../i18n'
 
 // What each role is for, shown on its home page and on the sign-in page.
 export const ROLES = {
@@ -51,11 +52,12 @@ export const ROLES = {
 
 export function RoleCard({ role }) {
   const r = ROLES[role]
+  const { t } = useT()
   if (!r) return null
   return (
     <div className="card role-card">
-      <div className="card-head"><div><h3>What you can do here</h3><div className="muted small">{r.title}: {r.tagline.toLowerCase()}</div></div></div>
-      <ul className="role-list">{r.can.map(c => <li key={c}><CheckCircle2 size={15} />{c}</li>)}</ul>
+      <div className="card-head"><div><h3>{t('What you can do here')}</h3><div className="muted small">{t(r.tagline)}</div></div></div>
+      <ul className="role-list">{r.can.map(c => <li key={c}><CheckCircle2 size={15} />{t(c)}</li>)}</ul>
     </div>
   )
 }
@@ -66,7 +68,8 @@ export const STATUS_TONE = {
 }
 
 export function ClaimStatus({ status, label }) {
-  return <span className={`chip ${STATUS_TONE[status] || 'gray'}`}>{label}</span>
+  const { t } = useT()
+  return <span className={`chip ${STATUS_TONE[status] || 'gray'}`}>{t(label)}</span>
 }
 
 const fmtClock = (min) => {

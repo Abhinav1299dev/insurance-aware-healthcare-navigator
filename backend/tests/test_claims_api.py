@@ -110,3 +110,62 @@ def test_visibility_and_reimbursement_only_hospitals(client, users):
     assert act(client, p, cid, "cancel").json()["status"] == "cancelled"
     # someone else's recommendation cannot be claimed
     assert intimate(client, users["staff"], rec["id"], "H01").status_code == 404
+
+
+PDF = b"%PDF-1.4\n1 0 obj<<>>endobj\ntrailer<<>>\n%%EOF"
+
+
+def test_uploads_notifications_and_analytics(client, users):
+    p, s, i = users["patient"], users["staff"], users["insurer"]
+    for h in (p, s, i):
+        client.post("/api/notifications/read", headers=h, json={})
+    rec = recommend(client, p, "hernia_repair")
+    cid = intimate(client, p, rec["id"], "H01").json()["id"]
+
+    # the desk hears about the new intimation; the patient (the actor) does not
+    n = client.get("/api/notifications", headers=s).json()
+    assert n["unread"] >= 1 and n["items"][0]["link"] == f"/claims/{cid}"
+    assert client.get("/api/notifications", headers=p).json()["unread"] == 0
+
+    # uploads: magic bytes are checked, a checklist file ticks that document, the insurer cannot upload
+    kind = REQUIRED_DOCS[0]
+    up = lambda h, data, k=kind: client.post(  # noqa: E731
+        f"/api/claims/{cid}/files", headers=h, data={"kind": k}, files={"file": ("card.pdf", data, "application/pdf")}
+    )
+    assert up(p, b"MZ fake exe").status_code == 415
+    assert up(p, PDF, "Not a kind").status_code == 422
+    assert up(i, PDF).status_code == 403
+    c = up(p, PDF).json()
+    assert kind in c["documents"] and c["files"][0]["filename"] == "card.pdf"
+    fid = c["files"][0]["id"]
+    for h in (s, i):  # the desk and the insurer both read it
+        r = client.get(f"/api/claims/{cid}/files/{fid}", headers=h)
+        assert r.status_code == 200 and r.content == PDF and r.headers["content-type"] == "application/pdf"
+    assert client.get(f"/api/claims/{cid}/files/{fid + 999}", headers=s).status_code == 404
+
+    # mark read
+    client.post("/api/notifications/read", headers=s, json={})
+    assert client.get("/api/notifications", headers=s).json()["unread"] == 0
+
+    # analytics: the desk sees a per-insurer breakdown, the insurer a per-hospital one
+    st = client.get("/api/claims/stats", headers=s).json()
+    assert st["by_insurer"] and "by_hospital" not in st
+    assert "approval_rate" in st
+    si = client.get("/api/claims/stats", headers=i).json()
+    assert "by_insurer" not in si and all("total" in r for r in si["by_hospital"])
+    act(client, p, cid, "cancel")
+
+
+def test_health_card_and_public_verification(client, users):
+    p = users["patient"]
+    pid = next(x["id"] for x in client.get("/api/policies", headers=p).json() if "Suraksha" in x["name"])
+    card = client.get(f"/api/policies/{pid}/card", headers=p).json()
+    assert card["sum_insured"] > 0 and card["card_number"] and card["token"].startswith(f"{pid}-")
+    anon = TestClient(app)
+    v = anon.get(f"/api/verify/{card['token']}").json()
+    assert v["valid"] and v["card_number"] == card["card_number"] and v["insurer"] == card["insurer"]
+    assert len(v["holder"]) <= len(card["holder"])  # surname reduced to an initial
+    forged = card["token"][:-1] + ("0" if card["token"][-1] != "0" else "1")
+    assert anon.get(f"/api/verify/{forged}").status_code == 404
+    assert anon.get("/api/verify/abc").status_code == 404
+    assert client.get(f"/api/policies/{pid}/card", headers=users["insurer"]).status_code == 404

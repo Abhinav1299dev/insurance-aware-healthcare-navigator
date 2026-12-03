@@ -42,3 +42,14 @@ describe('<Confidence>', () => {
     expect(container.querySelector('i')).toHaveClass('conf-mid')
   })
 })
+
+describe('splitNumber (count-up figures)', async () => {
+  const { splitNumber } = await import('./motion')
+  it.each([
+    ['₹1,35,000', ['₹', 135000, '']],
+    ['87%', ['', 87, '%']],
+    ['12.5 min', ['', 12.5, ' min']],
+    [3, ['', 3, '']],
+    ['—', null],
+  ])('splits %s', (v, out) => expect(splitNumber(v)).toEqual(out))
+})

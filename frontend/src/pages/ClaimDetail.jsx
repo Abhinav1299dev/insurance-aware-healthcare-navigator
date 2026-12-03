@@ -1,6 +1,8 @@
-import { useCallback, useEffect, useState } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 import { Link, useParams } from 'react-router-dom'
-import { ArrowLeft, Building2, CheckCircle2, CircleAlert, FileCheck2, Info, ShieldCheck, Stethoscope, UserRound, XCircle } from 'lucide-react'
+import { ArrowLeft, Building2, CheckCircle2, CircleAlert, FileCheck2, FileText, Image, Info, Paperclip, ShieldCheck, Stethoscope, Upload, UserRound, XCircle } from 'lucide-react'
+import { useT } from '../i18n'
+import { Confetti } from '../components/motion'
 import { api, fmtDate, fmtTime, inr, pct } from '../api'
 import { useApp } from '../context'
 import { Empty, Loading } from '../components/ui'
@@ -20,6 +22,7 @@ const RULE_LABEL = { initial_waiting_period: 'Initial waiting period', specific_
   permanent_exclusion: 'Permanent exclusions', network_cashless: 'Network / cashless', sum_insured_available: 'Sum insured available' }
 
 function Stepper({ c }) {
+  const { t } = useT()
   const at = STEP_OF[c.status] ?? 0
   const bad = c.status === 'rejected' || c.status === 'cancelled'
   return (
@@ -30,7 +33,7 @@ function Stepper({ c }) {
         return (
           <div key={k} className={`step ${state}`}>
             <div className="dot">{state === 'done' ? <CheckCircle2 size={16} /> : state === 'bad' ? <XCircle size={16} /> : i + 1}</div>
-            <div><b>{text}</b><div className="small faint">{who}</div></div>
+            <div><b>{t(text)}</b><div className="small faint">{t(who)}</div></div>
           </div>)
       })}
     </div>
@@ -114,7 +117,18 @@ function Actions({ c, onDone }) {
 
 function Documents({ c, onDone }) {
   const { user, notify } = useApp()
+  const { t } = useT()
+  const [busy, setBusy] = useState('')
   const editable = ['staff', 'admin'].includes(user.role) && ['intimated', 'query'].includes(c.status)
+  const canUpload = c.open && user.role !== 'insurer'
+  const byKind = (d) => c.files.filter(f => f.kind === d)
+  const upload = async (kind, file) => {
+    if (!file) return
+    if (file.size > 10 * 1024 * 1024) { notify('File larger than 10 MB', 'error'); return }
+    const form = new FormData(); form.append('kind', kind); form.append('file', file)
+    setBusy(kind)
+    try { onDone(await api(`/api/claims/${c.id}/files`, { method: 'POST', form })); notify(`${kind}: uploaded`) } catch (e) { notify(e.message, 'error') } finally { setBusy('') }
+  }
   const toggle = async (d) => {
     const docs = c.documents.includes(d) ? c.documents.filter(x => x !== d) : [...c.documents, d]
     try { onDone(await api(`/api/claims/${c.id}/documents`, { method: 'PUT', body: { documents: docs } })) } catch (e) { notify(e.message, 'error') }
@@ -122,14 +136,33 @@ function Documents({ c, onDone }) {
   const req = c.required_documents.filter(d => c.documents.includes(d)).length
   return (
     <div className="card">
-      <div className="card-head"><h3>Documents</h3><span className={`chip ${req === c.required_documents.length ? 'green' : 'amber'}`}>{req}/{c.required_documents.length} required</span></div>
+      <div className="card-head"><div><h3>{t('Documents')}</h3>{canUpload && <div className="faint small">{t('PDF, JPG or PNG, up to 10 MB')}</div>}</div><span className={`chip ${req === c.required_documents.length ? 'green' : 'amber'}`}>{req}/{c.required_documents.length} required</span></div>
       <div className="card-body stack gap8">
         {[...c.required_documents.map(d => [d, true]), ...c.optional_documents.map(d => [d, false])].map(([d, required]) => (
-          <label key={d} className="check doc"><input type="checkbox" disabled={!editable} checked={c.documents.includes(d)} onChange={() => toggle(d)} />
-            <span>{d}{!required && <span className="faint small"> (if applicable)</span>}</span></label>))}
+          <div key={d} className="doc-row">
+            <label className="check doc"><input type="checkbox" disabled={!editable} checked={c.documents.includes(d)} onChange={() => toggle(d)} />
+              <span>{d}{!required && <span className="faint small"> (if applicable)</span>}</span></label>
+            <div className="doc-files">
+              {byKind(d).map(f => <FileLink key={f.id} c={c} f={f} />)}
+              {canUpload && <label className={`btn ghost sm upload-btn ${busy === d ? 'busy' : ''}`} title={`Upload: ${d}`}>
+                <Upload size={13} />{busy === d ? '…' : t('Upload')}
+                <input type="file" accept="application/pdf,image/png,image/jpeg" hidden disabled={!!busy} onChange={(e) => { upload(d, e.target.files[0]); e.target.value = '' }} /></label>}
+            </div>
+          </div>))}
+        {c.files.filter(f => f.kind === 'Other').map(f => <div key={f.id} className="doc-row"><span className="small">Other</span><div className="doc-files"><FileLink c={c} f={f} /></div></div>)}
         {!editable && c.status === 'intimated' && <div className="faint small">The hospital insurance desk confirms documents when the patient arrives.</div>}
       </div>
     </div>
+  )
+}
+
+function FileLink({ c, f }) {
+  const Icon = f.content_type === 'application/pdf' ? FileText : Image
+  return (
+    <a className="file-chip" href={`/api/claims/${c.id}/files/${f.id}`} target="_blank" rel="noopener noreferrer"
+      title={`${f.filename} · ${(f.size / 1024).toFixed(0)} KB · uploaded by ${f.uploaded_by} on ${fmtTime(f.created_at)}`}>
+      <Icon size={13} />{f.filename.length > 22 ? `${f.filename.slice(0, 20)}…` : f.filename}<Paperclip size={11} />
+    </a>
   )
 }
 
@@ -138,7 +171,14 @@ export default function ClaimDetail() {
   const { user } = useApp()
   const [c, setC] = useState(null)
   const [err, setErr] = useState('')
+  const [party, setParty] = useState(0)
+  const prev = useRef(null)
   const load = useCallback(() => api(`/api/claims/${id}`).then(setC).catch(e => setErr(e.message)), [id])
+  useEffect(() => { // celebrate when the claim becomes approved or settled while it is open on screen
+    if (!c) return
+    if (prev.current && prev.current !== c.status && ['approved', 'settled'].includes(c.status)) setParty(Date.now())
+    prev.current = c.status
+  }, [c])
   useEffect(() => { load() }, [load])
   useEffect(() => { const t = setInterval(load, 15000); return () => clearInterval(t) }, [load]) // other parties act too
   if (err) return <Empty title="Claim not found">{err}</Empty>
@@ -148,6 +188,7 @@ export default function ClaimDetail() {
 
   return (
     <div className="stack gap16">
+      <Confetti fire={party} />
       <Link to="/claims" className="row small" style={{ gap: 6 }}><ArrowLeft size={15} />All claims</Link>
       <Guide page="claim" />
       <div className="page-head">
@@ -181,7 +222,7 @@ export default function ClaimDetail() {
             <div className="card-body">
               <ol className="events">{[...c.events].reverse().map((e, i) => (
                 <li key={i}>
-                  <div className="row between"><b>{e.status_label}</b><span className="faint small">{fmtTime(e.ts)}</span></div>
+                  <div className="row between"><b>{e.action === 'document' ? 'Document uploaded' : e.status_label}</b><span className="faint small">{fmtTime(e.ts)}</span></div>
                   <div className="small muted"><UserRound size={12} /> {e.actor} · {ROLE_LABEL[e.role] || e.role}{e.amount != null && <> · {inr(e.amount)}</>}</div>
                   {e.note && <div className="small" style={{ marginTop: 2 }}>{e.note}</div>}
                 </li>))}</ol>

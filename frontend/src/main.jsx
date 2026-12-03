@@ -4,6 +4,7 @@ import { BrowserRouter, Navigate, Route, Routes } from 'react-router-dom'
 import 'leaflet/dist/leaflet.css'
 import './styles.css'
 import { AppProvider, useApp } from './context'
+import { LangProvider } from './i18n'
 import Layout from './components/Layout'
 import Login from './pages/Login'
 import Dashboard from './pages/Dashboard'
@@ -19,6 +20,7 @@ import HospitalProfile from './pages/HospitalProfile'
 import AdmissionPlan from './pages/AdmissionPlan'
 import Claims from './pages/Claims'
 import ClaimDetail from './pages/ClaimDetail'
+import VerifyCard from './pages/VerifyCard'
 
 function Protected({ children, roles }) {
   const { user, ready } = useApp()
@@ -32,6 +34,7 @@ function App() {
   return (
     <Routes>
       <Route path="/welcome" element={<Welcome />} />
+      <Route path="/verify/:token" element={<VerifyCard />} />
       <Route path="/login" element={<Login />} />
       <Route path="/register" element={<Login register />} />
       <Route path="/" element={<Protected><Dashboard /></Protected>} />
@@ -54,7 +57,7 @@ function App() {
 ReactDOM.createRoot(document.getElementById('root')).render(
   <React.StrictMode>
     <BrowserRouter>
-      <AppProvider><App /></AppProvider>
+      <LangProvider><AppProvider><App /></AppProvider></LangProvider>
     </BrowserRouter>
   </React.StrictMode>
 )

@@ -16,7 +16,7 @@ from sqlalchemy.orm import Session
 from app.engine import claims as C
 from app.engine import decision as D
 from app.engine.catalog import label
-from app.models import Claim, Hospital, Policy, User
+from app.models import Claim, ClaimDocument, Hospital, Policy, User
 from app.services.recommend import (
     AREAS,
     coverage_from_policy,
@@ -149,6 +149,21 @@ def view(db: Session, claim: Claim, user: User, *, with_assessment: bool = True)
         "request": claim.request,
         "estimate": claim.estimate,
         "documents": claim.documents or [],
+        "files": [
+            {
+                "id": d.id,
+                "kind": d.kind,
+                "filename": d.filename,
+                "content_type": d.content_type,
+                "size": d.size,
+                "uploaded_by": d.uploaded_by,
+                "uploaded_role": d.uploaded_role,
+                "created_at": aware(d.created_at).isoformat(),
+            }
+            for d in db.scalars(
+                select(ClaimDocument).where(ClaimDocument.claim_id == claim.id).order_by(ClaimDocument.id)
+            )
+        ],
         "required_documents": C.REQUIRED_DOCS,
         "optional_documents": C.OPTIONAL_DOCS,
         "approved_amount": claim.approved_amount,
@@ -205,6 +220,8 @@ def stats(claims: list[Claim]) -> dict:
     by_status: dict[str, int] = {}
     for c in claims:
         by_status[c.status] = by_status.get(c.status, 0) + 1
+    approved = sum(1 for c in claims if c.approved_amount is not None)
+    rejected = by_status.get(C.REJECTED, 0)
     return {
         "total": len(claims),
         "open": sum(1 for c in claims if c.status in C.OPEN),
@@ -217,4 +234,15 @@ def stats(claims: list[Claim]) -> dict:
         else None,
         "approved_total": round(sum(c.approved_amount or 0 for c in claims), 2),
         "settled_total": round(sum(c.settled_amount or 0 for c in claims), 2),
+        "approval_rate": round(100 * approved / (approved + rejected)) if approved + rejected else None,
     }
+
+
+def breakdown(claims: list[Claim], key) -> list[dict]:
+    """The same KPIs per counterparty (insurer for a hospital desk, hospital for an insurer), busiest first."""
+    groups: dict[str, list[Claim]] = {}
+    for c in claims:
+        groups.setdefault(key(c), []).append(c)
+    keep = ("total", "open", "avg_preauth_minutes", "sla_met_pct", "approved_total", "settled_total", "approval_rate")
+    rows = [{"name": k, **{f: v for f, v in stats(g).items() if f in keep}} for k, g in groups.items()]
+    return sorted(rows, key=lambda r: (-r["total"], r["name"]))

@@ -65,3 +65,15 @@ def test_sla_clocks_restart_after_a_query():
     assert s[0].as_dict(now)["minutes"] == 40 and s[0].as_dict(now)["met"]
     assert s[1].as_dict(now)["minutes"] == 90 and not s[1].as_dict(now)["met"]
     assert s[2].as_dict(now)["running"] and s[2].as_dict(now)["met"]  # 100 of 180 minutes so far
+
+
+def test_upload_during_decision_does_not_restart_the_clock():
+    t0 = datetime(2027, 1, 18, 9, 0, tzinfo=UTC)
+    events = [
+        (C.INTIMATED, t0),
+        (C.PREAUTH_SUBMITTED, t0 + timedelta(minutes=5)),
+        (C.PREAUTH_SUBMITTED, t0 + timedelta(minutes=30)),  # document uploaded while waiting
+        (C.APPROVED, t0 + timedelta(minutes=50)),
+    ]
+    (s,) = C.slas(events)
+    assert s.started == t0 + timedelta(minutes=5) and s.ended == t0 + timedelta(minutes=50)
