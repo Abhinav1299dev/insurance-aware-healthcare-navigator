@@ -52,6 +52,20 @@ See [CLAUDE.md](CLAUDE.md) for the design rules and [docs/adr](docs/adr/README.m
 
 ## Run locally
 
+### Windows (two commands)
+
+Needs Python 3.12 (`winget install --id Python.Python.3.12 --scope user`), Node 20+ and Git. From the
+repository folder in PowerShell:
+
+```powershell
+powershell -ExecutionPolicy Bypass -File scripts\setup.ps1   # once: packages, .env, frontend build
+powershell -ExecutionPolicy Bypass -File scripts\start.ps1   # every time: app at http://localhost:8000
+```
+
+Add `-Dev` to `start.ps1` for development (API auto-reload plus the Vite dev server at http://localhost:5173).
+
+### macOS / Linux
+
 Requires Python 3.12 and Node 20+. On macOS, LightGBM needs `brew install libomp`.
 
 ```bash
