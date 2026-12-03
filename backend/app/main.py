@@ -18,7 +18,7 @@ from app.config import get_settings
 from app.db import SessionLocal, init_db
 from app.models import AuditLog
 from app.observability import REQUEST_ID_HEADER, configure_logging, request_id_var, resolve_request_id
-from app.routers import admin, auth, policies, recommendations
+from app.routers import admin, auth, claims, policies, recommendations
 from app.security import decode_token, request_token
 from app.services.ranker import ranker
 
@@ -163,7 +163,7 @@ async def request_context(request: Request, call_next):
     return response
 
 
-for r in (auth.router, policies.router, recommendations.router, admin.router):
+for r in (auth.router, policies.router, recommendations.router, claims.router, admin.router):
     app.include_router(r)
 
 

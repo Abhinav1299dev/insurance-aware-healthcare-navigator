@@ -27,12 +27,14 @@ services:
       - key: FORWARDED_ALLOW_IPS
         value: "*"
       # You choose these when creating the Blueprint (12+ characters each). They are the
-      # passwords for admin@navigator.local, staff@navigator.local and patient@navigator.local.
+      # passwords for admin@navigator.local, staff@navigator.local, patient@navigator.local and claims@navigator.local.
       - key: SEED_ADMIN_PASSWORD
         sync: false
       - key: SEED_STAFF_PASSWORD
         sync: false
       - key: SEED_PATIENT_PASSWORD
+        sync: false
+      - key: SEED_INSURER_PASSWORD
         sync: false
       # Optional: enables the Claude extraction and explanation steps.
       - key: ANTHROPIC_API_KEY

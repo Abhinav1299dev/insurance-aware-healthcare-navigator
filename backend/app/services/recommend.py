@@ -87,14 +87,29 @@ def coverage_from_policy(p: Policy, hospitals: list[Hospital]) -> D.Coverage:
     )
 
 
-def recommend(p: Policy, hospitals: list[Hospital], req: dict) -> dict:
-    t0 = time.perf_counter()
-    proc = req["procedure"]
-    meta = PROCEDURES.get(proc, {"specialty": "general_surgery"})
-    cov = coverage_from_policy(p, hospitals)
-    cm = (p.confidence or {}).get("_clause_map", {})
-    r = D.Requirement(
-        proc,
+def engine_hospital(h: Hospital, proc: str, room_cat: str, dist: float, bill: float | None = None) -> D.Hospital:
+    """The decision engine's view of a hospital for one procedure and room category.
+
+    `bill` replaces the package price, e.g. with the final bill at discharge."""
+    pk = (h.packages or {})[proc]
+    spec = PROCEDURES.get(proc, {"specialty": "general_surgery"})["specialty"]
+    rent = (h.rooms or {}).get(room_cat) or min((h.rooms or {"x": 0}).values())
+    return D.Hospital(
+        h.id,
+        h.name,
+        int(round(bill)) if bill is not None else int(pk["package"]),
+        float(pk.get("share", 0.4)),
+        int(rent),
+        int(pk.get("days", 3)),
+        dist,
+        h.nabh,
+        float((h.specialties or {}).get(spec, 0.3)),
+    )
+
+
+def requirement(req: dict) -> D.Requirement:
+    return D.Requirement(
+        req["procedure"],
         date.fromisoformat(req["admission"]),
         int(req["age"]),
         declared_ped=req.get("declared_ped") or [],
@@ -102,6 +117,14 @@ def recommend(p: Policy, hospitals: list[Hospital], req: dict) -> dict:
         accident=bool(req.get("accident")),
         budget=int(req.get("budget") or 100000),
     )
+
+
+def recommend(p: Policy, hospitals: list[Hospital], req: dict) -> dict:
+    t0 = time.perf_counter()
+    proc = req["procedure"]
+    cov = coverage_from_policy(p, hospitals)
+    cm = (p.confidence or {}).get("_clause_map", {})
+    r = requirement(req)
     origin = AREAS.get(req.get("area") or "Kothrud", AREAS["Kothrud"])
     room_cat = req.get("room_category") or "twin"
     max_km = float(req.get("max_distance_km") or 25)
@@ -119,18 +142,8 @@ def recommend(p: Policy, hospitals: list[Hospital], req: dict) -> dict:
         if req.get("nabh_only") and not h.nabh:
             excluded.append({"id": h.id, "name": h.name, "reason": "Not NABH accredited"})
             continue
-        rent = (h.rooms or {}).get(room_cat) or min((h.rooms or {"x": 0}).values())
-        eh = D.Hospital(
-            h.id,
-            h.name,
-            int(pk["package"]),
-            float(pk.get("share", 0.4)),
-            int(rent),
-            int(pk.get("days", 3)),
-            dist,
-            h.nabh,
-            float((h.specialties or {}).get(meta["specialty"], 0.3)),
-        )
+        eh = engine_hospital(h, proc, room_cat, dist)
+        rent = eh.room_rent
         res = D.check_eligibility(r, cov, eh)
         v = D.verdict(res)
         if v == "not covered":
