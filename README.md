@@ -91,7 +91,8 @@ Open http://localhost:5173. Demo accounts (local seed only, set in `.env`):
 | Role | Email | Password |
 |---|---|---|
 | Patient | patient@navigator.local | Patient@12345 |
-| Staff | staff@navigator.local | Staff@12345 |
+| Hospital desk (Riverside) | staff@navigator.local | Staff@12345 |
+| Claims officer (Suraksha) | claims@navigator.local | Insurer@12345 |
 | Admin | admin@navigator.local | Admin@12345 |
 
 Interactive API docs: http://localhost:8000/docs

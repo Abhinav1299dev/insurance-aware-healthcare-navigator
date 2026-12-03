@@ -1,6 +1,6 @@
 # Demo script: CareNavigator (P51)
 
-A 10-minute live demo, then questions. Every number below comes from the app's seeded demo data. If you change
+A 12-minute live demo, then questions. Every number below comes from the app's seeded demo data. If you change
 the data, re-check the numbers.
 
 ## 30 minutes before
@@ -15,7 +15,8 @@ the data, re-check the numbers.
       `backend/app/services/explain.py`.
 - [ ] **Backup:** screenshots of each step below in a folder, in case the laptop or projector fails.
 
-Click the **Sign in** button rather than pressing Enter after a demo-account button.
+Turn on **Presenter notes** (top bar): every page then shows 3 to 5 talking points and the module (M1 to M6) behind it.
+On the sign-in page, the four role tiles sign in with one click.
 
 ## The 10-minute flow
 
@@ -26,12 +27,14 @@ Click the **Sign in** button rather than pressing Enter after a demo-account but
 > the policy, decides what is covered with deterministic rules, estimates the out-of-pocket cost at each
 > hospital, ranks the hospitals, and explains every decision with the exact clause behind it."
 
-### 1. Sign in and roles: M1 (30 s)
+### 1. Landing page, sign in and roles: M1 (45 s)
 
-Click **Use patient**, then **Sign in**.
+Open http://localhost:8000/welcome and scroll once: the problem, how it works, who it is for. Click **Sign in**,
+then the **Patient** tile.
 
-> "There are three roles, patient, hospital staff and admin, with role-based access on every API route. Passwords
-> are hashed with bcrypt, and the session is an httpOnly cookie, so page scripts cannot read it."
+> "There are four roles, each with its own home page and menu: patient, hospital insurance desk, insurer claims
+> officer and admin. Access is checked on every API route, not just hidden in the UI. Passwords are hashed with
+> bcrypt, and the session is an httpOnly cookie, so page scripts cannot read it."
 
 ### 2. Policy understanding: M2 and M4 (2 min)
 
@@ -58,11 +61,13 @@ Click **Rank hospitals**.
 > ₹2,24,000 bill. The cheapest option is Parvati Charitable Hospital at ₹18,500, but it ranks third because the
 > ranking balances cost against distance, cashless access, NABH accreditation, volume and rating."
 
-Point at **#2 Greenleaf (Over budget)**:
+Tick **Compare** on Riverside and Parvati, then press **Compare** in the bar at the bottom:
 
-> "Greenleaf's twin room is ₹6,000 a day against a ₹5,000 limit. Insurers then apply a *proportionate deduction*:
-> they pay only 5,000/6,000, that is 83%, of every room-linked charge, not just the room. Most patients don't know
-> this. Here the patient would pay ₹1,26,500."
+> "Side by side: what you pay, what the insurer pays, room against the limit, distance, rating. The best value in
+> each row is highlighted. Parvati is cheapest, but Riverside is closer, NABH-accredited and cashless."
+
+Point at **#2 Greenleaf (Over budget)**: its twin room is ₹6,000 a day against a ₹5,000 limit. Open its hospital
+page (click the name): the tariff table flags the over-limit rooms against the patient's own policy.
 
 ### 4. Why this hospital? Explainability: M5 (2 min)
 
@@ -76,7 +81,33 @@ Click **Why this hospital?** on Riverside.
 >    co-payment of ₹15,000. The insurer pays ₹1,35,000 and the patient ₹89,000.
 > 3. **Policy checks**: each rule (waiting periods, exclusions, network, sum insured) with its result and clause.
 > 4. **Why it ranked here**: TreeSHAP contributions from the LightGBM ranker show how much each factor moved
->    the score (score = base value + sum of contributions)."
+>    the score (score = base value + sum of contributions).
+> 5. **What if you choose a different room?**: the same estimator for every room type at this hospital."
+
+For a procedure without a sub-limit (for example **hernia repair**, age 45, **single private** room), the room table
+shows real savings: at Riverside the patient pays ₹12,900 in a private room and nothing in a twin room. An
+over-limit room triggers a *proportionate deduction*, so the insurer pays only limit ÷ rent of every room-linked
+charge. Most patients do not know this.
+
+### 4b. Admission plan and cashless claim (2 min)
+
+Close the drawer, click **Admission plan** on Riverside.
+
+> "A printable plan: the estimate, the cashless steps with the IRDAI time limits, a document checklist and the
+> clauses to quote at the billing desk."
+
+Click **Start cashless claim**. The claim tracker opens (CL-2026-…, status *Intimated*).
+
+Sign out, click the **Hospital desk** tile. Its home shows the claim under *Needs your action*. Open it, tick the
+five required documents, **Send pre-authorisation**: the IRDAI one-hour clock starts.
+
+Sign out, click **Claims officer**. Open the claim:
+
+> "The claims assistant re-runs the same rules engine: payable ₹1,35,000, with the sub-limit and co-pay flags and
+> their clauses. It recommends; the officer decides."
+
+Try **Approve** with ₹2,00,000: the server refuses (above the payable limit). Approve ₹1,35,000 with a note. The
+clock shows the decision time against the one-hour limit; the home page shows average decision time and SLA %.
 
 ### 5. When the answer is "no": safety (1 min)
 
@@ -90,7 +121,7 @@ Optional: **cosmetic surgery** on Suraksha is refused as a permanent exclusion (
 
 ### 6. Admin: M6 (1 min)
 
-Sign out, then sign in as **admin** and open **Admin**.
+Sign out, click the **Admin** tile (platform overview with all claims), then open **Admin console**.
 
 > "The ranker is LightGBM LambdaRank, trained on 600 query groups. Its validation nDCG@3 is 0.95, but on *synthetic*
 > labels, because no real outcome data exists yet; the console says so. Patient feedback is stored and used when an
@@ -98,7 +129,7 @@ Sign out, then sign in as **admin** and open **Admin**.
 
 ### 7. Engineering quality (1 min, in VS Code and GitHub)
 
-- **Testing sidebar** (beaker icon): run all backend tests and show the 82 green ticks.
+- **Testing sidebar** (beaker icon): run all backend tests and show the 118 green ticks.
 - Run and Debug → **Evaluation report**: precision, recall, decision accuracy and the retrieval comparison.
 - GitHub: the **Actions** tab (CI on every push: lint, tests, Docker build and smoke test), plus CodeQL
   scanning and `docs/adr` (design decision records).
@@ -116,7 +147,9 @@ Sign out, then sign in as **admin** and open **Admin**.
 | Decisions in evaluation | 648 cases on the sample policies, accuracy 1.0, false reassurance 0 |
 | Ranker | LambdaRank, 6 features, 600 groups, nDCG@3 0.95 (synthetic labels) |
 | Most important ranking feature | Cashless (0.49), then affordability (0.21) |
-| Tests | 82 backend + 23 frontend |
+| Tests | 118 backend + 23 frontend |
+| Demo accounts | patient, staff (Riverside desk), claims (Suraksha officer), admin; passwords in `backend/.env.example` |
+| IRDAI limits (May 2024 circular) | Cashless decision 1 hour, discharge approval 3 hours |
 
 ## Likely questions
 
@@ -163,6 +196,15 @@ co-payment, all capped by the remaining sum insured (report Eqs. 7.3–7.7, in `
 **Privacy and security?**
 No real patient data is used. Passwords are hashed with bcrypt, sessions use httpOnly cookies with CSRF protection,
 failed logins are throttled, every API call is audit-logged, and production refuses default secrets (ADR 0007).
+
+**How does the claims workflow stay safe?**
+Who may move a claim at each stage is a state machine in `engine/claims.py` with its own tests. The server refuses
+an approval above the payable amount the rules engine computes, and every step is stored with who did it and when.
+
+**Is the IRDAI clock real?**
+The limits come from the IRDAI Master Circular on Health Insurance Business (29 May 2024): a cashless request must
+be decided within one hour and discharge approved within three hours. Each pre-authorisation (including a
+resubmission after a query) starts its own clock.
 
 **Limitations and future work?**
 Real policy data and annotation, real hospital tariffs, outcome labels for the ranker, more rule types (zone-based
