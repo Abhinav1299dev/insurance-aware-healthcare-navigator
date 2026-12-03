@@ -1,0 +1,51 @@
+{
+  // Run and Debug (Ctrl+Shift+D), or press F5 for the first entry.
+  // Run "Tasks: Run Task → Setup (first time)" once before using these.
+  "version": "0.2.0",
+  "configurations": [
+    {
+      "name": "Run app (http://localhost:8000)",
+      "type": "debugpy",
+      "request": "launch",
+      "module": "uvicorn",
+      "args": ["app.main:app", "--port", "8000"],
+      "cwd": "${workspaceFolder}/backend",
+      "python": "${workspaceFolder}/.venv/Scripts/python.exe",
+      "justMyCode": true,
+      "serverReadyAction": {
+        "pattern": "Uvicorn running on (https?://\\S+)",
+        "uriFormat": "%s",
+        "action": "openExternally"
+      }
+    },
+    {
+      "name": "Run API with auto-reload (for development)",
+      "type": "debugpy",
+      "request": "launch",
+      "module": "uvicorn",
+      "args": ["app.main:app", "--port", "8000", "--reload"],
+      "cwd": "${workspaceFolder}/backend",
+      "python": "${workspaceFolder}/.venv/Scripts/python.exe",
+      "justMyCode": true
+    },
+    {
+      "name": "Backend tests",
+      "type": "debugpy",
+      "request": "launch",
+      "module": "pytest",
+      "args": ["-q"],
+      "cwd": "${workspaceFolder}/backend",
+      "python": "${workspaceFolder}/.venv/Scripts/python.exe",
+      "env": { "LLM_ENABLED": "off" }
+    },
+    {
+      "name": "Evaluation report",
+      "type": "debugpy",
+      "request": "launch",
+      "module": "evaluation.run",
+      "cwd": "${workspaceFolder}/backend",
+      "python": "${workspaceFolder}/.venv/Scripts/python.exe",
+      "env": { "LLM_ENABLED": "off" }
+    }
+  ]
+}
