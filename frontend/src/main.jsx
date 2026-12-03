@@ -14,11 +14,14 @@ import Results from './pages/Results'
 import History from './pages/History'
 import Hospitals from './pages/Hospitals'
 import Admin from './pages/Admin'
+import Welcome from './pages/Welcome'
+import HospitalProfile from './pages/HospitalProfile'
+import AdmissionPlan from './pages/AdmissionPlan'
 
 function Protected({ children, roles }) {
   const { user, ready } = useApp()
   if (!ready) return <div className="empty"><div className="spinner dark" style={{ margin: '80px auto' }} /></div>
-  if (!user) return <Navigate to="/login" replace />
+  if (!user) return <Navigate to="/welcome" replace />
   if (roles && !roles.includes(user.role)) return <Navigate to="/" replace />
   return <Layout>{children}</Layout>
 }
@@ -26,6 +29,7 @@ function Protected({ children, roles }) {
 function App() {
   return (
     <Routes>
+      <Route path="/welcome" element={<Welcome />} />
       <Route path="/login" element={<Login />} />
       <Route path="/register" element={<Login register />} />
       <Route path="/" element={<Protected><Dashboard /></Protected>} />
@@ -33,8 +37,10 @@ function App() {
       <Route path="/policies/:id" element={<Protected><PolicyDetail /></Protected>} />
       <Route path="/find" element={<Protected><FindCare /></Protected>} />
       <Route path="/results/:id" element={<Protected><Results /></Protected>} />
+      <Route path="/results/:id/plan/:hid" element={<Protected><AdmissionPlan /></Protected>} />
       <Route path="/history" element={<Protected><History /></Protected>} />
       <Route path="/hospitals" element={<Protected><Hospitals /></Protected>} />
+      <Route path="/hospitals/:id" element={<Protected><HospitalProfile /></Protected>} />
       <Route path="/admin" element={<Protected roles={['staff', 'admin']}><Admin /></Protected>} />
       <Route path="*" element={<Navigate to="/" replace />} />
     </Routes>

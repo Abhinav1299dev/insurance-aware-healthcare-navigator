@@ -33,6 +33,7 @@ export default function Login({ register }) {
         <div className="row" style={{ gap: 10 }}>
           <div className="brand-mark"><Stethoscope size={18} color="#fff" /></div>
           <b style={{ fontSize: 16 }}>CareNavigator</b>
+          <Link to="/welcome" className="small" style={{ marginLeft: 'auto', color: '#b8c3dc' }}>About CareNavigator</Link>
         </div>
         <h1>Know what your policy covers before you choose a hospital.</h1>
         <p>Upload your health insurance policy, tell us the treatment you need, and get hospitals ranked by
