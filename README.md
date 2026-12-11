@@ -50,7 +50,7 @@ frontend/src/            React app (pages/, components/), 29 Vitest tests
 docs/adr/                architecture decision records
 ```
 
-See [CLAUDE.md](CLAUDE.md) for the design rules and [docs/adr](docs/adr/README.md) for why each design was chosen.
+See [the architecture guide](docs/ARCHITECTURE.md) for the design rules and [docs/adr](docs/adr/README.md) for why each design was chosen.
 
 ## Run locally
 

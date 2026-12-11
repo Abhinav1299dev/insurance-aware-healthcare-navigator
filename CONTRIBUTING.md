@@ -39,5 +39,5 @@ npm run lint && npm test && npm run build
 
 ## Design rules
 
-Read [CLAUDE.md](CLAUDE.md) and the [design decision records](docs/adr/README.md) first. In particular, coverage
+Read [the architecture guide](docs/ARCHITECTURE.md) and the [design decision records](docs/adr/README.md) first. In particular, coverage
 decisions are made only by the deterministic rules in `backend/app/engine/decision.py`, never by an LLM.
