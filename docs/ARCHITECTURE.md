@@ -1,4 +1,4 @@
-# CareNavigator (P51): insurance-aware healthcare navigation
+# CareNavigator (P51): architecture and engineering rules
 
 B.Tech CSE capstone, MIT-WPU 2026-27, guide Dr. Reshma Sonar. A patient uploads a health insurance policy PDF and
 names a treatment. The app recommends hospitals, estimates the out-of-pocket cost at each one, and explains every
@@ -16,7 +16,7 @@ ranking with the policy clauses behind it.
 | M6 Platform | `main.py`, `routers/`, `db.py`, `migrations/`, `frontend/` | FastAPI, SQLAlchemy + Alembic, audit log, React |
 | Evaluation | `backend/evaluation/` | Gold annotations, metrics, ablations |
 
-The reasons behind each design are recorded in `docs/adr/`. Read the relevant ADR before changing a design.
+The reasons behind each design are recorded in `adr/`. Read the relevant ADR before changing a design.
 
 ## Rules for changes
 

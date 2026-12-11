@@ -16,7 +16,7 @@ versions follow [Semantic Versioning](https://semver.org/).
 - Security headers, including a Content Security Policy for the app.
 - Frontend ESLint and Vitest suites; CI runs them, plus a Docker smoke test.
 - CodeQL scanning, Dependabot, pre-commit hooks, CONTRIBUTING, SECURITY, issue and PR templates, CODEOWNERS.
-- CLAUDE.md and architecture decision records (`docs/adr`).
+- Architecture guide (`docs/ARCHITECTURE.md`) and architecture decision records (`docs/adr`).
 
 ### Changed
 - Browser sessions use an httpOnly, SameSite=Strict cookie with a CSRF header check, instead of a token in
