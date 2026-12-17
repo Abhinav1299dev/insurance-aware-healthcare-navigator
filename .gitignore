@@ -7,5 +7,5 @@ frontend/dist/
 backend/navigator.db
 backend/uploads/
 backend/models/
-backend/.env
+.env
 backend/evaluation/results/

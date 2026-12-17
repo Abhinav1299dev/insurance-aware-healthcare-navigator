@@ -110,14 +110,14 @@ docker compose up --build
 ```
 
 App at http://localhost:8000. Docker runs with `APP_ENV=production`, so it will not start until you set `JWT_SECRET`
-(32+ random characters), `POSTGRES_PASSWORD` and the three `SEED_*_PASSWORD` values (12+ characters) in your shell or
+(32+ random characters), `POSTGRES_PASSWORD` and the four `SEED_*_PASSWORD` values (12+ characters) in your shell or
 a `.env` file next to `docker-compose.yml`. `ANTHROPIC_API_KEY` is optional. Generate a secret with
 `python -c "import secrets; print(secrets.token_urlsafe(48))"`.
 
 ### Live deployment (Render, free plan)
 
 `render.yaml` describes the service. In the Render dashboard: **New → Blueprint**, connect this repository, enter
-the three `SEED_*_PASSWORD` values (12+ characters each; they are the passwords for the demo accounts) and,
+the four `SEED_*_PASSWORD` values (12+ characters each; they are the passwords for the demo accounts) and,
 optionally, `ANTHROPIC_API_KEY`, then **Apply**. Render builds the Dockerfile and redeploys on every push to `main`.
 
 On the free plan the service sleeps after 15 minutes idle (the first visit then takes about a minute), and the
