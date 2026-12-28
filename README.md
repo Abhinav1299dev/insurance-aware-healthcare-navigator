@@ -2,6 +2,10 @@
 
 [![CI](https://github.com/Abhinav1299dev/insurance-aware-healthcare-navigator/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/Abhinav1299dev/insurance-aware-healthcare-navigator/actions/workflows/ci.yml)
 [![CodeQL](https://github.com/Abhinav1299dev/insurance-aware-healthcare-navigator/actions/workflows/codeql.yml/badge.svg?branch=main)](https://github.com/Abhinav1299dev/insurance-aware-healthcare-navigator/actions/workflows/codeql.yml)
+![Python](https://img.shields.io/badge/Python-3.12-3776AB?logo=python&logoColor=white)
+![FastAPI](https://img.shields.io/badge/FastAPI-009688?logo=fastapi&logoColor=white)
+![React](https://img.shields.io/badge/React-20232A?logo=react&logoColor=61DAFB)
+![LightGBM](https://img.shields.io/badge/ranking-LightGBM-2C5E1A)
 
 Capstone project, Group P51, Dr. Vishwanath Karad MIT World Peace University, Pune (2026-27).
 Guide: Dr. Reshma Sonar. Team: Abhinav Yadav, Naresh Panjiyar.
@@ -9,6 +13,26 @@ Guide: Dr. Reshma Sonar. Team: Abhinav Yadav, Naresh Panjiyar.
 **Explainable AI for insurance-aware healthcare navigation.** Upload a health insurance policy PDF and say what
 treatment you need. The app recommends hospitals, estimates what you will pay out of pocket at each one, and
 explains each ranking with the policy clauses behind it.
+
+## Screenshots
+
+**Hospitals ranked for a knee replacement on a sample policy**, with what the patient would pay at each. Cost counts, and so do things like distance and cashless cover.
+
+![Ranked hospitals with the estimated cost at each](docs/screenshots/results.png)
+
+**Every reason points to a clause in the policy.**
+
+![Explanation of the first hospital, with the cost worked out and each policy check](docs/screenshots/explanation.png)
+
+**The policy PDF, read into fields.** Each one shows its confidence and where it came from.
+
+![Coverage read from the policy](docs/screenshots/policy.png)
+
+| Welcome page | Admin console |
+|---|---|
+| ![Welcome page](docs/screenshots/welcome.png) | ![Admin console](docs/screenshots/admin.png) |
+
+<p align="center"><img src="docs/screenshots/phone.png" width="300" alt="CareNavigator on a phone"></p>
 
 ## What it does
 
@@ -110,14 +134,14 @@ docker compose up --build
 ```
 
 App at http://localhost:8000. Docker runs with `APP_ENV=production`, so it will not start until you set `JWT_SECRET`
-(32+ random characters), `POSTGRES_PASSWORD` and the three `SEED_*_PASSWORD` values (12+ characters) in your shell or
+(32+ random characters), `POSTGRES_PASSWORD` and the four `SEED_*_PASSWORD` values (12+ characters) in your shell or
 a `.env` file next to `docker-compose.yml`. `ANTHROPIC_API_KEY` is optional. Generate a secret with
 `python -c "import secrets; print(secrets.token_urlsafe(48))"`.
 
 ### Live deployment (Render, free plan)
 
 `render.yaml` describes the service. In the Render dashboard: **New → Blueprint**, connect this repository, enter
-the three `SEED_*_PASSWORD` values (12+ characters each; they are the passwords for the demo accounts) and,
+the four `SEED_*_PASSWORD` values (12+ characters each; they are the passwords for the demo accounts) and,
 optionally, `ANTHROPIC_API_KEY`, then **Apply**. Render builds the Dockerfile and redeploys on every push to `main`.
 
 On the free plan the service sleeps after 15 minutes idle (the first visit then takes about a minute), and the
