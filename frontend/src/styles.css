@@ -300,8 +300,8 @@ ol.events svg { vertical-align: -1px; }
 
 /* motion and polish */
 @keyframes page-in { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: none; } }
-.page-enter { animation: page-in .32s cubic-bezier(.2, .7, .2, 1) both; }
-.page-enter .grid > .card { animation: page-in .45s cubic-bezier(.2, .7, .2, 1) both; }
+.page-enter { animation: page-in .32s cubic-bezier(.2, .7, .2, 1) backwards; }
+.page-enter .grid > .card { animation: page-in .45s cubic-bezier(.2, .7, .2, 1) backwards; }
 .page-enter .grid > .card:nth-child(2) { animation-delay: .05s; } .page-enter .grid > .card:nth-child(3) { animation-delay: .1s; } .page-enter .grid > .card:nth-child(4) { animation-delay: .15s; }
 .stat { transition: transform .18s ease, box-shadow .18s ease; position: relative; overflow: hidden; }
 .stat:hover { transform: translateY(-2px); box-shadow: var(--shadow-lg); }
